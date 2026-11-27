@@ -1,0 +1,62 @@
+using System.Runtime.InteropServices;
+
+namespace ColorPicker;
+
+internal static partial class NativeMethods
+{
+    internal const int WmHotkey = 0x0312;
+    internal const int WmLeftDown = 0x0201;
+    internal const int WmLeftUp = 0x0202;
+    internal const int WhMouseLowLevel = 14;
+    internal const uint ModControl = 0x0002;
+    internal const uint ModShift = 0x0004;
+    internal const uint ModNoRepeat = 0x4000;
+    internal const uint InvalidPixel = 0xFFFFFFFF;
+
+    [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+    internal delegate nint MouseHook(int code, nint message, nint data);
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct MousePosition
+    {
+        internal int X;
+        internal int Y;
+    }
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool RegisterHotKey(nint window, int id, uint modifiers, uint key);
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool UnregisterHotKey(nint window, int id);
+
+    [LibraryImport("user32.dll", EntryPoint = "SetWindowsHookExW", SetLastError = true)]
+    internal static partial nint SetWindowsHookEx(int hook, MouseHook callback, nint module, uint threadId);
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool UnhookWindowsHookEx(nint hook);
+
+    [LibraryImport("user32.dll")]
+    internal static partial nint CallNextHookEx(nint hook, int code, nint message, nint data);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "GetModuleHandleW")]
+    internal static partial nint GetModuleHandle(nint moduleName);
+
+    [LibraryImport("user32.dll", EntryPoint = "PostMessageW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool PostMessage(nint window, int message, nint wParam, nint lParam);
+
+    [LibraryImport("user32.dll")]
+    internal static partial nint GetDC(nint window);
+
+    [LibraryImport("user32.dll")]
+    internal static partial int ReleaseDC(nint window, nint dc);
+
+    [LibraryImport("gdi32.dll")]
+    internal static partial uint GetPixel(nint dc, int x, int y);
+
+    [LibraryImport("dwmapi.dll")]
+    internal static partial int DwmFlush();
+}
