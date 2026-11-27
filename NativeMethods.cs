@@ -7,6 +7,7 @@ internal static partial class NativeMethods
     internal const int WmHotkey = 0x0312;
     internal const int WmLeftDown = 0x0201;
     internal const int WmLeftUp = 0x0202;
+    internal const int WmMouseWheel = 0x020A;
     internal const int WhMouseLowLevel = 14;
     internal const uint ModControl = 0x0002;
     internal const uint ModShift = 0x0004;
@@ -17,10 +18,11 @@ internal static partial class NativeMethods
     internal delegate nint MouseHook(int code, nint message, nint data);
 
     [StructLayout(LayoutKind.Sequential)]
-    internal struct MousePosition
+    internal struct MouseHookData
     {
         internal int X;
         internal int Y;
+        internal uint MouseData;
     }
 
     [LibraryImport("user32.dll", SetLastError = true)]

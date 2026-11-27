@@ -7,6 +7,7 @@ internal sealed class PickerApplication : ApplicationContext
     private const int StartHotkey = 1;
     private const int CancelHotkey = 2;
     private const int PickMessage = 0x8001;
+    private const int MagnifierMessage = 0x8002;
     private readonly PreviewWindow preview = new();
     private readonly System.Windows.Forms.Timer updates = new() { Interval = 33 };
     private readonly NativeMethods.MouseHook mouseCallback;
@@ -18,6 +19,7 @@ internal sealed class PickerApplication : ApplicationContext
     private bool active;
     private bool leftDown;
     private bool pickPosted;
+    private bool magnifierEnabled;
 
     internal PickerApplication()
     {
@@ -68,6 +70,7 @@ internal sealed class PickerApplication : ApplicationContext
         }
 
         active = true;
+        magnifierEnabled = false;
         updates.Start();
         UpdatePreview();
     }
@@ -80,20 +83,37 @@ internal sealed class PickerApplication : ApplicationContext
         }
 
         Point pointer = Cursor.Position;
-        if (preview.Visible && preview.Bounds.Contains(pointer))
+        Rectangle sampleArea = magnifierEnabled
+            ? PixelSampler.MagnifierBounds(pointer)
+            : new Rectangle(pointer, new Size(1, 1));
+        if (preview.Visible && preview.Bounds.IntersectsWith(sampleArea))
         {
-            // The pointer moved over the previous preview between timer ticks.
+            // Wait for the old preview to disappear before sampling its area.
             preview.Hide();
-            return;
+            NativeMethods.DwmFlush();
         }
 
-        preview.UpdateAt(pointer, PixelSampler.Read(pointer));
+        Color?[,]? pixels = magnifierEnabled ? PixelSampler.ReadArea(sampleArea, pointer) : null;
+        Color? color = pixels is null
+            ? PixelSampler.Read(pointer)
+            : pixels[PixelSampler.MagnifierRadius, PixelSampler.MagnifierRadius];
+        preview.UpdateAt(pointer, color, pixels);
     }
 
     private nint HandleMouse(int code, nint message, nint data)
     {
         if (code >= 0)
         {
+            if (message == NativeMethods.WmMouseWheel && active)
+            {
+                var mouse = Marshal.PtrToStructure<NativeMethods.MouseHookData>(data);
+                int delta = unchecked((short)(mouse.MouseData >> 16));
+                if (delta != 0 && NativeMethods.PostMessage(messages.Handle, MagnifierMessage, delta, 0))
+                {
+                    return 1;
+                }
+            }
+
             if (message == NativeMethods.WmLeftDown && (active || leftDown))
             {
                 leftDown = true;
@@ -105,7 +125,7 @@ internal sealed class PickerApplication : ApplicationContext
                 leftDown = false;
                 if (!pickPosted)
                 {
-                    var point = Marshal.PtrToStructure<NativeMethods.MousePosition>(data);
+                    var point = Marshal.PtrToStructure<NativeMethods.MouseHookData>(data);
                     pickPosted = NativeMethods.PostMessage(messages.Handle, PickMessage, point.X, point.Y);
                 }
 
@@ -114,6 +134,17 @@ internal sealed class PickerApplication : ApplicationContext
         }
 
         return NativeMethods.CallNextHookEx(hook, code, message, data);
+    }
+
+    private void SetMagnifier(bool enabled)
+    {
+        if (!active || pickPosted || magnifierEnabled == enabled)
+        {
+            return;
+        }
+
+        magnifierEnabled = enabled;
+        UpdatePreview();
     }
 
     private void FinishPick(Point point)
@@ -222,6 +253,12 @@ internal sealed class PickerApplication : ApplicationContext
             if (message.Msg == PickMessage)
             {
                 owner.FinishPick(new Point((int)message.WParam, (int)message.LParam));
+                return;
+            }
+
+            if (message.Msg == MagnifierMessage)
+            {
+                owner.SetMagnifier((int)message.WParam > 0);
                 return;
             }
 
