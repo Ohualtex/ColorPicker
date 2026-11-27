@@ -64,7 +64,7 @@ jobs:
 
           "ZIP SHA-256: $((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash)"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ColorPicker-v${{ inputs.version }}-win-x64
           path: dist/ColorPicker-v${{ inputs.version }}-win-x64.zip
