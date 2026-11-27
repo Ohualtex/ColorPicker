@@ -24,8 +24,8 @@ internal sealed class PickerApplication : ApplicationContext
         mouseCallback = HandleMouse;
         messages = new MessageWindow(this);
         updates.Tick += (_, _) => UpdatePreview();
-        menu.Items.Add("Renk seç", null, (_, _) => StartPicking());
-        menu.Items.Add("Çıkış", null, (_, _) => ExitThread());
+        menu.Items.Add("Pick color", null, (_, _) => StartPicking());
+        menu.Items.Add("Exit", null, (_, _) => ExitThread());
         icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         tray = new NotifyIcon
         {
@@ -42,7 +42,7 @@ internal sealed class PickerApplication : ApplicationContext
         }
         else
         {
-            Notify("Ctrl+Shift+C kullanılamıyor. Sistem tepsisinden Renk seç komutunu kullanabilirsin.");
+            Notify("Ctrl+Shift+C is unavailable. Use Pick color from the system tray menu.");
         }
     }
 
@@ -55,7 +55,7 @@ internal sealed class PickerApplication : ApplicationContext
 
         if (!NativeMethods.RegisterHotKey(messages.Handle, CancelHotkey, NativeMethods.ModNoRepeat, (uint)Keys.Escape))
         {
-            Notify("Esc kısayolu kullanılamadığı için seçim başlatılamadı.");
+            Notify("Color picking could not start because the Esc shortcut is unavailable.");
             return;
         }
 
@@ -63,7 +63,7 @@ internal sealed class PickerApplication : ApplicationContext
         if (hook == 0)
         {
             NativeMethods.UnregisterHotKey(messages.Handle, CancelHotkey);
-            Notify("Renk seçici başlatılamadı.");
+            Notify("Color picking could not start.");
             return;
         }
 
@@ -134,7 +134,7 @@ internal sealed class PickerApplication : ApplicationContext
 
         if (PixelSampler.Read(point) is not Color color)
         {
-            Notify("Bu noktadaki renk okunamadı.");
+            Notify("The color at this position could not be read.");
             return;
         }
 
@@ -144,7 +144,7 @@ internal sealed class PickerApplication : ApplicationContext
         }
         catch (ExternalException)
         {
-            Notify("Renk kodu panoya kopyalanamadı.");
+            Notify("The color code could not be copied to the clipboard.");
         }
     }
 
