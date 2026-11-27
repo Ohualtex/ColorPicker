@@ -1,0 +1,72 @@
+name: Package Windows x64
+run-name: Package Windows x64 v${{ inputs.version }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Package version (MAJOR.MINOR.PATCH)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build and verify the ZIP
+        shell: pwsh
+        env:
+          PACKAGE_VERSION: ${{ inputs.version }}
+        run: |
+          $version = $env:PACKAGE_VERSION
+          if ($version -cnotmatch '\A(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\z') {
+            throw 'Enter a version in MAJOR.MINOR.PATCH format, such as 0.1.0.'
+          }
+
+          dotnet publish ColorPicker.csproj -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:DebugType=none "-p:Version=$version" -o dist/publish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $exe = 'dist/publish/ColorPicker.exe'
+          $zip = "dist/ColorPicker-v$version-win-x64.zip"
+          Compress-Archive -LiteralPath $exe -DestinationPath $zip -ErrorAction Stop
+
+          $archive = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $zip))
+          try {
+            if ($archive.Entries.Count -ne 1 -or $archive.Entries[0].FullName -cne 'ColorPicker.exe') {
+              throw 'The ZIP must contain only ColorPicker.exe.'
+            }
+            $stream = $archive.Entries[0].Open()
+            try {
+              $hash = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream))
+              if ($hash -ne (Get-FileHash -LiteralPath $exe -Algorithm SHA256).Hash) {
+                throw 'The executable in the ZIP does not match the published executable.'
+              }
+            } finally {
+              $stream.Dispose()
+            }
+          } finally {
+            $archive.Dispose()
+          }
+
+          "ZIP SHA-256: $((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash)"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ColorPicker-v${{ inputs.version }}-win-x64
+          path: dist/ColorPicker-v${{ inputs.version }}-win-x64.zip
+          if-no-files-found: error
+          compression-level: 0
