@@ -12,11 +12,13 @@ A lightweight system tray application for Windows 11 x64 that samples screen col
 
 If the keyboard shortcut is unavailable, use the tray menu to start picking.
 
+Open **History** in the tray menu to copy one of the last 20 distinct colors again. History is stored locally across sessions. Choose **Clear history** to remove it.
+
 ## Status and limitations
 
 The application targets standard SDR desktop content. Compatibility with HDR, protected content, and full-screen games is unverified.
 
-Color history, pinning, custom output formats, and a color details window are planned for future development.
+Pinning, custom output formats, and a color details window are planned for future development.
 
 ## Build
 
