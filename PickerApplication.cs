@@ -13,6 +13,10 @@ internal sealed class PickerApplication : ApplicationContext
     private readonly NativeMethods.MouseHook mouseCallback;
     private readonly MessageWindow messages;
     private readonly ContextMenuStrip menu = new();
+    private readonly ToolStripMenuItem historyMenu = new("History");
+    private readonly ColorHistory history = new(Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "ColorPicker", "history.json"));
     private readonly NotifyIcon tray;
     private readonly Icon? icon;
     private nint hook;
@@ -27,6 +31,9 @@ internal sealed class PickerApplication : ApplicationContext
         messages = new MessageWindow(this);
         updates.Tick += (_, _) => UpdatePreview();
         menu.Items.Add("Pick color", null, (_, _) => StartPicking());
+        historyMenu.DropDownOpening += (_, _) => PopulateHistoryMenu();
+        PopulateHistoryMenu();
+        menu.Items.Add(historyMenu);
         menu.Items.Add("Exit", null, (_, _) => ExitThread());
         icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         tray = new NotifyIcon
@@ -169,13 +176,66 @@ internal sealed class PickerApplication : ApplicationContext
             return;
         }
 
+        string hex = PixelSampler.Hex(color);
+        if (CopyToClipboard(hex))
+        {
+            history.Remember(hex);
+        }
+    }
+
+    private bool CopyToClipboard(string hex)
+    {
         try
         {
-            Clipboard.SetDataObject(PixelSampler.Hex(color), true, 5, 20);
+            Clipboard.SetDataObject(hex, true, 5, 20);
+            return true;
         }
         catch (ExternalException)
         {
             Notify("The color code could not be copied to the clipboard.");
+            return false;
+        }
+    }
+
+    private void PopulateHistoryMenu()
+    {
+        while (historyMenu.DropDownItems.Count > 0)
+        {
+            ToolStripItem item = historyMenu.DropDownItems[0];
+            historyMenu.DropDownItems.RemoveAt(0);
+            item.Dispose();
+        }
+
+        if (history.Entries.Count == 0)
+        {
+            historyMenu.DropDownItems.Add(new ToolStripMenuItem("No recent colors") { Enabled = false });
+            return;
+        }
+
+        foreach (string hex in history.Entries)
+        {
+            var swatch = new Bitmap(16, 16);
+            using (Graphics graphics = Graphics.FromImage(swatch))
+            {
+                graphics.Clear(ColorTranslator.FromHtml(hex));
+                graphics.DrawRectangle(SystemPens.WindowText, 0, 0, swatch.Width - 1, swatch.Height - 1);
+            }
+
+            var item = new ToolStripMenuItem(hex, swatch, (_, _) => CopyToClipboard(hex));
+            item.Disposed += (_, _) => swatch.Dispose();
+            historyMenu.DropDownItems.Add(item);
+        }
+
+        historyMenu.DropDownItems.Add(new ToolStripSeparator());
+        historyMenu.DropDownItems.Add("Clear history", null, (_, _) => ClearHistory());
+    }
+
+    private void ClearHistory()
+    {
+        if (MessageBox.Show("Clear all recent colors?", "Color Picker", MessageBoxButtons.YesNo,
+            MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes && !history.Clear())
+        {
+            Notify("History was cleared for this session but could not be saved to disk.");
         }
     }
 
