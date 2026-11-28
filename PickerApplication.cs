@@ -206,33 +206,80 @@ internal sealed class PickerApplication : ApplicationContext
             item.Dispose();
         }
 
+        if (history.Pinned.Count > 0)
+        {
+            historyMenu.DropDownItems.Add(CreateColorMenu("Pinned colors", history.Pinned, hex => CopyToClipboard(hex)));
+            historyMenu.DropDownItems.Add(new ToolStripSeparator());
+        }
+
         if (history.Entries.Count == 0)
         {
             historyMenu.DropDownItems.Add(new ToolStripMenuItem("No recent colors") { Enabled = false });
-            return;
         }
 
         foreach (string hex in history.Entries)
         {
-            var swatch = new Bitmap(16, 16);
-            using (Graphics graphics = Graphics.FromImage(swatch))
-            {
-                graphics.Clear(ColorTranslator.FromHtml(hex));
-                graphics.DrawRectangle(SystemPens.WindowText, 0, 0, swatch.Width - 1, swatch.Height - 1);
-            }
-
-            var item = new ToolStripMenuItem(hex, swatch, (_, _) => CopyToClipboard(hex));
-            item.Disposed += (_, _) => swatch.Dispose();
-            historyMenu.DropDownItems.Add(item);
+            historyMenu.DropDownItems.Add(CreateColorItem(hex, color => CopyToClipboard(color)));
         }
 
-        historyMenu.DropDownItems.Add(new ToolStripSeparator());
-        historyMenu.DropDownItems.Add("Clear history", null, (_, _) => ClearHistory());
+        if (history.Entries.Count > 0 || history.Pinned.Count > 0)
+        {
+            historyMenu.DropDownItems.Add(new ToolStripSeparator());
+        }
+
+        if (history.Entries.Count > 0)
+        {
+            historyMenu.DropDownItems.Add(CreateColorMenu("Pin color", history.Entries, hex => UpdatePin(hex, pin: true)));
+        }
+
+        if (history.Pinned.Count > 0)
+        {
+            historyMenu.DropDownItems.Add(CreateColorMenu("Unpin color", history.Pinned, hex => UpdatePin(hex, pin: false)));
+        }
+
+        if (history.Entries.Count > 0)
+        {
+            historyMenu.DropDownItems.Add("Clear history", null, (_, _) => ClearHistory());
+        }
+    }
+
+    private static ToolStripMenuItem CreateColorMenu(string title, IReadOnlyList<string> colors, Action<string> selectColor)
+    {
+        var submenu = new ToolStripMenuItem(title);
+        foreach (string hex in colors)
+        {
+            submenu.DropDownItems.Add(CreateColorItem(hex, selectColor));
+        }
+
+        return submenu;
+    }
+
+    private static ToolStripMenuItem CreateColorItem(string hex, Action<string> selectColor)
+    {
+        var swatch = new Bitmap(16, 16);
+        using (Graphics graphics = Graphics.FromImage(swatch))
+        {
+            graphics.Clear(ColorTranslator.FromHtml(hex));
+            graphics.DrawRectangle(SystemPens.WindowText, 0, 0, swatch.Width - 1, swatch.Height - 1);
+        }
+
+        var item = new ToolStripMenuItem(hex, swatch, (_, _) => selectColor(hex));
+        item.Disposed += (_, _) => swatch.Dispose();
+        return item;
+    }
+
+    private void UpdatePin(string hex, bool pin)
+    {
+        bool saved = pin ? history.Pin(hex) : history.Unpin(hex);
+        if (!saved)
+        {
+            Notify("The change was applied for this session but could not be saved to disk.");
+        }
     }
 
     private void ClearHistory()
     {
-        if (MessageBox.Show("Clear all recent colors?", "Color Picker", MessageBoxButtons.YesNo,
+        if (MessageBox.Show("Clear all recent colors? Pinned colors will be kept.", "Color Picker", MessageBoxButtons.YesNo,
             MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes && !history.Clear())
         {
             Notify("History was cleared for this session but could not be saved to disk.");

@@ -7,31 +7,25 @@ internal sealed class ColorHistory
     private const int Capacity = 20;
     private readonly string path;
     private readonly List<string> entries = [];
+    private readonly List<string> pinned = [];
 
-    internal ColorHistory(string path)
+    internal ColorHistory(string legacyPath)
     {
-        this.path = path;
+        path = Path.Combine(Path.GetDirectoryName(legacyPath)!, "history-v2.json");
         try
         {
-            string?[] saved = JsonSerializer.Deserialize<string?[]>(File.ReadAllText(path)) ?? [];
-            var seen = new HashSet<string>(StringComparer.Ordinal);
-            foreach (string? entry in saved)
+            SavedHistory? saved;
+            try
             {
-                if (entry is not { Length: 7 } || entry[0] != '#' || !entry.Skip(1).All(Uri.IsHexDigit))
-                {
-                    continue;
-                }
-
-                string hex = entry.ToUpperInvariant();
-                if (seen.Add(hex))
-                {
-                    entries.Add(hex);
-                    if (entries.Count == Capacity)
-                    {
-                        break;
-                    }
-                }
+                saved = JsonSerializer.Deserialize<SavedHistory>(File.ReadAllText(path));
             }
+            catch (IOException error) when (error is FileNotFoundException or DirectoryNotFoundException)
+            {
+                saved = new SavedHistory(JsonSerializer.Deserialize<string?[]>(File.ReadAllText(legacyPath)), null);
+            }
+
+            pinned.AddRange(ReadColors(saved?.Pinned).Distinct(StringComparer.Ordinal));
+            entries.AddRange(ReadColors(saved?.Recent).Except(pinned, StringComparer.Ordinal).Take(Capacity));
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -40,8 +34,42 @@ internal sealed class ColorHistory
     }
 
     internal IReadOnlyList<string> Entries => entries;
+    internal IReadOnlyList<string> Pinned => pinned;
 
     internal void Remember(string hex)
+    {
+        if (pinned.Contains(hex))
+        {
+            return;
+        }
+
+        AddRecent(hex);
+        Save();
+    }
+
+    internal bool Pin(string hex)
+    {
+        if (!entries.Remove(hex))
+        {
+            return true;
+        }
+
+        pinned.Insert(0, hex);
+        return Save();
+    }
+
+    internal bool Unpin(string hex)
+    {
+        if (!pinned.Remove(hex))
+        {
+            return true;
+        }
+
+        AddRecent(hex);
+        return Save();
+    }
+
+    private void AddRecent(string hex)
     {
         entries.Remove(hex);
         entries.Insert(0, hex);
@@ -49,14 +77,23 @@ internal sealed class ColorHistory
         {
             entries.RemoveAt(Capacity);
         }
-
-        Save();
     }
 
     internal bool Clear()
     {
         entries.Clear();
         return Save();
+    }
+
+    private static IEnumerable<string> ReadColors(string?[]? saved)
+    {
+        foreach (string? entry in saved ?? [])
+        {
+            if (entry is { Length: 7 } && entry[0] == '#' && entry.Skip(1).All(Uri.IsHexDigit))
+            {
+                yield return entry.ToUpperInvariant();
+            }
+        }
     }
 
     private bool Save()
@@ -66,7 +103,7 @@ internal sealed class ColorHistory
         try
         {
             Directory.CreateDirectory(directory);
-            File.WriteAllText(temporaryPath, JsonSerializer.Serialize(entries));
+            File.WriteAllText(temporaryPath, JsonSerializer.Serialize(new SavedHistory([.. entries], [.. pinned])));
             File.Move(temporaryPath, path, overwrite: true);
             return true;
         }
@@ -84,4 +121,6 @@ internal sealed class ColorHistory
             return false;
         }
     }
+
+    private sealed record SavedHistory(string?[]? Recent, string?[]? Pinned);
 }
