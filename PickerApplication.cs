@@ -13,12 +13,12 @@ internal sealed class PickerApplication : ApplicationContext
     private readonly NativeMethods.MouseHook mouseCallback;
     private readonly MessageWindow messages;
     private readonly ContextMenuStrip menu = new();
-    private readonly ToolStripMenuItem historyMenu = new("History");
     private readonly ColorHistory history = new(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "ColorPicker", "history.json"));
     private readonly NotifyIcon tray;
     private readonly Icon? icon;
+    private HistoryWindow? historyWindow;
     private nint hook;
     private bool active;
     private bool leftDown;
@@ -31,9 +31,7 @@ internal sealed class PickerApplication : ApplicationContext
         messages = new MessageWindow(this);
         updates.Tick += (_, _) => UpdatePreview();
         menu.Items.Add("Pick color", null, (_, _) => StartPicking());
-        historyMenu.DropDownOpening += (_, _) => PopulateHistoryMenu();
-        PopulateHistoryMenu();
-        menu.Items.Add(historyMenu);
+        menu.Items.Add("History", null, (_, _) => ShowHistory());
         menu.Items.Add("Exit", null, (_, _) => ExitThread());
         icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         tray = new NotifyIcon
@@ -180,10 +178,15 @@ internal sealed class PickerApplication : ApplicationContext
         if (CopyToClipboard(hex))
         {
             history.Remember(hex);
+            historyWindow?.RefreshHistory();
+        }
+        else
+        {
+            Notify("The color code could not be copied to the clipboard.");
         }
     }
 
-    private bool CopyToClipboard(string hex)
+    private static bool CopyToClipboard(string hex)
     {
         try
         {
@@ -192,98 +195,26 @@ internal sealed class PickerApplication : ApplicationContext
         }
         catch (ExternalException)
         {
-            Notify("The color code could not be copied to the clipboard.");
             return false;
         }
     }
 
-    private void PopulateHistoryMenu()
+    private void ShowHistory()
     {
-        while (historyMenu.DropDownItems.Count > 0)
+        if (historyWindow is null)
         {
-            ToolStripItem item = historyMenu.DropDownItems[0];
-            historyMenu.DropDownItems.RemoveAt(0);
-            item.Dispose();
+            historyWindow = new HistoryWindow(history, CopyToClipboard);
+            if (icon is not null)
+            {
+                historyWindow.Icon = icon;
+            }
+
+            historyWindow.FormClosed += (_, _) => historyWindow = null;
+            historyWindow.Show();
+            return;
         }
 
-        if (history.Pinned.Count > 0)
-        {
-            historyMenu.DropDownItems.Add(CreateColorMenu("Pinned colors", history.Pinned, hex => CopyToClipboard(hex)));
-            historyMenu.DropDownItems.Add(new ToolStripSeparator());
-        }
-
-        if (history.Entries.Count == 0)
-        {
-            historyMenu.DropDownItems.Add(new ToolStripMenuItem("No recent colors") { Enabled = false });
-        }
-
-        foreach (string hex in history.Entries)
-        {
-            historyMenu.DropDownItems.Add(CreateColorItem(hex, color => CopyToClipboard(color)));
-        }
-
-        if (history.Entries.Count > 0 || history.Pinned.Count > 0)
-        {
-            historyMenu.DropDownItems.Add(new ToolStripSeparator());
-        }
-
-        if (history.Entries.Count > 0)
-        {
-            historyMenu.DropDownItems.Add(CreateColorMenu("Pin color", history.Entries, hex => UpdatePin(hex, pin: true)));
-        }
-
-        if (history.Pinned.Count > 0)
-        {
-            historyMenu.DropDownItems.Add(CreateColorMenu("Unpin color", history.Pinned, hex => UpdatePin(hex, pin: false)));
-        }
-
-        if (history.Entries.Count > 0)
-        {
-            historyMenu.DropDownItems.Add("Clear history", null, (_, _) => ClearHistory());
-        }
-    }
-
-    private static ToolStripMenuItem CreateColorMenu(string title, IReadOnlyList<string> colors, Action<string> selectColor)
-    {
-        var submenu = new ToolStripMenuItem(title);
-        foreach (string hex in colors)
-        {
-            submenu.DropDownItems.Add(CreateColorItem(hex, selectColor));
-        }
-
-        return submenu;
-    }
-
-    private static ToolStripMenuItem CreateColorItem(string hex, Action<string> selectColor)
-    {
-        var swatch = new Bitmap(16, 16);
-        using (Graphics graphics = Graphics.FromImage(swatch))
-        {
-            graphics.Clear(ColorTranslator.FromHtml(hex));
-            graphics.DrawRectangle(SystemPens.WindowText, 0, 0, swatch.Width - 1, swatch.Height - 1);
-        }
-
-        var item = new ToolStripMenuItem(hex, swatch, (_, _) => selectColor(hex));
-        item.Disposed += (_, _) => swatch.Dispose();
-        return item;
-    }
-
-    private void UpdatePin(string hex, bool pin)
-    {
-        bool saved = pin ? history.Pin(hex) : history.Unpin(hex);
-        if (!saved)
-        {
-            Notify("The change was applied for this session but could not be saved to disk.");
-        }
-    }
-
-    private void ClearHistory()
-    {
-        if (MessageBox.Show("Clear all recent colors? Pinned colors will be kept.", "Color Picker", MessageBoxButtons.YesNo,
-            MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes && !history.Clear())
-        {
-            Notify("History was cleared for this session but could not be saved to disk.");
-        }
+        historyWindow.Activate();
     }
 
     private void StopPicking()
@@ -324,6 +255,7 @@ internal sealed class PickerApplication : ApplicationContext
             messages.DestroyHandle();
             tray.Visible = false;
             tray.Dispose();
+            historyWindow?.Dispose();
             icon?.Dispose();
             menu.Dispose();
             updates.Dispose();
