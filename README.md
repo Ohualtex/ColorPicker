@@ -12,7 +12,7 @@ A lightweight system tray application for Windows 11 x64 that samples screen col
 
 If the keyboard shortcut is unavailable, use the tray menu to start picking.
 
-Open **History** in the tray menu to copy a recent color again. The recent list holds up to 20 distinct colors. Choose **Pin color** to keep a color in **Pinned colors** or **Unpin color** to return it to the recent list. Both lists are saved locally across sessions. **Clear history** removes recent colors and keeps pinned colors.
+Choose **History** from the tray menu to open the Color History window. Use **All** for pinned and recent colors, or **Pinned** to see only pinned colors. Each row has **Copy** and **Pin** or **Unpin** actions. The recent list holds up to 20 distinct colors. Both lists are saved locally across sessions. **Clear history** removes recent colors and keeps pinned colors.
 
 ## Status and limitations
 
