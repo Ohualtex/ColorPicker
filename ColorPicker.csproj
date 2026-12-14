@@ -12,5 +12,15 @@
     <Version>0.0.1</Version>
     <ApplicationIcon Condition="Exists('assets/eyedropper.ico')">assets/eyedropper.ico</ApplicationIcon>
     <DefaultItemExcludes>$(DefaultItemExcludes);dist/**</DefaultItemExcludes>
+    <UseWpfInterface Condition="'$(UseWpfInterface)' == ''">true</UseWpfInterface>
   </PropertyGroup>
+
+  <PropertyGroup Condition="'$(UseWpfInterface)' == 'true'">
+    <UseWPF>true</UseWPF>
+    <DefineConstants>$(DefineConstants);WPF_INTERFACE</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(UseWpfInterface)' != 'true'">
+    <Compile Remove="ColorHistoryWindow.xaml.cs;TrayMenu.xaml.cs;InterfacePalette.cs" />
+  </ItemGroup>
 </Project>

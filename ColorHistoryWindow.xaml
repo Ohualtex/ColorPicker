@@ -1,0 +1,142 @@
+<Window x:Class="ColorPicker.ColorHistoryWindow"
+        x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Color History"
+        Width="450" Height="490" MinWidth="340" MinHeight="300"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource WindowBrush}"
+        Foreground="{DynamicResource TextBrush}" FontSize="14">
+    <Window.Resources>
+      <ResourceDictionary>
+        <ResourceDictionary.MergedDictionaries>
+            <ResourceDictionary Source="InterfacePalette.xaml" />
+        </ResourceDictionary.MergedDictionaries>
+
+        <Style x:Key="ActionStyle" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+            <Setter Property="Padding" Value="10,5" />
+            <Setter Property="MinWidth" Value="59" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Chrome" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                                CornerRadius="5" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource TextBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource TextBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Chrome" Property="Opacity" Value="0.75" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Chrome" Property="Opacity" Value="0.5" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="FilterStyle" TargetType="RadioButton">
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Chrome" Background="{TemplateBinding Background}"
+                                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                                CornerRadius="5" Padding="13,6">
+                            <ContentPresenter HorizontalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource AccentBrush}" />
+                                <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource TextBrush}" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource TextBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <DataTemplate x:Key="ColorRow">
+            <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="7" Padding="8" Margin="0,0,0,5">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Border Width="22" Height="22" CornerRadius="4"
+                            Background="{Binding Swatch}" BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1" Margin="0,0,9,0" />
+                    <TextBlock Grid.Column="1" Text="{Binding Hex}" VerticalAlignment="Center"
+                               FontFamily="Consolas" FontWeight="SemiBold" />
+                    <Button Grid.Column="2" Content="{Binding PinLabel}" Click="TogglePin"
+                            AutomationProperties.Name="{Binding PinAccessibleName}"
+                            Style="{StaticResource ActionStyle}" Margin="4,0" />
+                    <Button Grid.Column="3" Content="Copy" Click="CopyColor"
+                            AutomationProperties.Name="{Binding CopyAccessibleName}"
+                            Style="{StaticResource ActionStyle}" />
+                </Grid>
+            </Border>
+        </DataTemplate>
+      </ResourceDictionary>
+    </Window.Resources>
+
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+            <RadioButton x:Name="AllFilter" Content="All" GroupName="HistoryFilter" IsChecked="True"
+                         Checked="ChangeFilter" Style="{StaticResource FilterStyle}" Margin="0,0,6,0" />
+            <RadioButton x:Name="PinnedFilter" Content="Pinned" GroupName="HistoryFilter"
+                         Checked="ChangeFilter" Style="{StaticResource FilterStyle}" />
+        </StackPanel>
+        <ScrollViewer x:Name="ListScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="0,0,6,0">
+                <TextBlock x:Name="EmptyHint" Foreground="{DynamicResource MutedBrush}"
+                           TextWrapping="Wrap" Margin="0,14,0,0" />
+                <StackPanel x:Name="PinnedSection">
+                    <TextBlock Text="Pinned colors" FontWeight="SemiBold" Margin="0,0,0,7" />
+                    <ItemsControl x:Name="PinnedRows" ItemTemplate="{StaticResource ColorRow}" />
+                </StackPanel>
+                <StackPanel x:Name="RecentSection" Margin="0,6,0,0">
+                    <TextBlock Text="Recent colors" FontWeight="SemiBold" Margin="0,0,0,7" />
+                    <ItemsControl x:Name="RecentRows" ItemTemplate="{StaticResource ColorRow}" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+        <Grid Grid.Row="2" Margin="0,12,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="Status" TextWrapping="Wrap" VerticalAlignment="Center"
+                       Foreground="{DynamicResource MutedBrush}" Margin="0,0,10,0" />
+            <Button x:Name="ClearButton" Grid.Column="1" Content="Clear history" Click="ClearHistory"
+                    Style="{StaticResource ActionStyle}" />
+        </Grid>
+    </Grid>
+</Window>

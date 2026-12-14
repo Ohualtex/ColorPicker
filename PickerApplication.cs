@@ -1,3 +1,4 @@
+using System.IO;
 using System.Runtime.InteropServices;
 
 namespace ColorPicker;
@@ -19,6 +20,10 @@ internal sealed class PickerApplication : ApplicationContext
     private readonly NotifyIcon tray;
     private readonly Icon? icon;
     private HistoryWindow? historyWindow;
+#if WPF_INTERFACE
+    private ColorHistoryWindow? colorHistoryWindow;
+    private readonly TrayMenu trayMenu;
+#endif
     private nint hook;
     private bool active;
     private bool leftDown;
@@ -32,6 +37,18 @@ internal sealed class PickerApplication : ApplicationContext
         updates.Tick += (_, _) => UpdatePreview();
         menu.Items.Add("Pick color", null, (_, _) => StartPicking());
         menu.Items.Add("History", null, (_, _) => ShowHistory());
+#if WPF_INTERFACE
+        trayMenu = new TrayMenu(() =>
+        {
+            NativeMethods.DwmFlush();
+            StartPicking();
+        }, ShowColorHistory, ExitThread);
+        menu.Opening += (_, e) =>
+        {
+            e.Cancel = true;
+            trayMenu.OpenFromTray();
+        };
+#endif
         menu.Items.Add("Exit", null, (_, _) => ExitThread());
         icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         tray = new NotifyIcon
@@ -59,6 +76,13 @@ internal sealed class PickerApplication : ApplicationContext
         {
             return;
         }
+
+#if WPF_INTERFACE
+        if (trayMenu.Dismiss())
+        {
+            NativeMethods.DwmFlush();
+        }
+#endif
 
         if (!NativeMethods.RegisterHotKey(messages.Handle, CancelHotkey, NativeMethods.ModNoRepeat, (uint)Keys.Escape))
         {
@@ -179,6 +203,9 @@ internal sealed class PickerApplication : ApplicationContext
         {
             history.Remember(hex);
             historyWindow?.RefreshHistory();
+#if WPF_INTERFACE
+            colorHistoryWindow?.RefreshHistory();
+#endif
         }
         else
         {
@@ -201,6 +228,9 @@ internal sealed class PickerApplication : ApplicationContext
 
     private void ShowHistory()
     {
+#if WPF_INTERFACE
+        colorHistoryWindow?.Close();
+#endif
         if (historyWindow is null)
         {
             historyWindow = new HistoryWindow(history, CopyToClipboard);
@@ -216,6 +246,23 @@ internal sealed class PickerApplication : ApplicationContext
 
         historyWindow.Activate();
     }
+
+#if WPF_INTERFACE
+    private void ShowColorHistory()
+    {
+        historyWindow?.Close();
+        if (colorHistoryWindow is null)
+        {
+            var window = new ColorHistoryWindow(history, CopyToClipboard);
+            System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(window);
+            window.Closed += (_, _) => colorHistoryWindow = null;
+            colorHistoryWindow = window;
+            window.Show();
+        }
+
+        colorHistoryWindow?.Activate();
+    }
+#endif
 
     private void StopPicking()
     {
@@ -256,6 +303,10 @@ internal sealed class PickerApplication : ApplicationContext
             tray.Visible = false;
             tray.Dispose();
             historyWindow?.Dispose();
+#if WPF_INTERFACE
+            trayMenu.Dispose();
+            colorHistoryWindow?.Close();
+#endif
             icon?.Dispose();
             menu.Dispose();
             updates.Dispose();

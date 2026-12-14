@@ -1,0 +1,52 @@
+<ContextMenu x:Class="ColorPicker.TrayMenu"
+             x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Placement="MousePoint" StaysOpen="False"
+             Foreground="{DynamicResource TextBrush}" FontSize="14"
+             AutomationProperties.Name="Color Picker">
+    <ContextMenu.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="InterfacePalette.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Style TargetType="MenuItem">
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                <Setter Property="Padding" Value="12,8" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="MenuItem">
+                            <Border x:Name="Row" Background="Transparent" BorderThickness="1"
+                                    BorderBrush="Transparent" CornerRadius="5"
+                                    Padding="{TemplateBinding Padding}">
+                                <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsHighlighted" Value="True">
+                                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource AccentBrush}" />
+                                    <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource TextBrush}" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </ResourceDictionary>
+    </ContextMenu.Resources>
+    <ContextMenu.Template>
+        <ControlTemplate TargetType="ContextMenu">
+            <Border Background="{DynamicResource WindowBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="9" Padding="5" MinWidth="172">
+                <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
+            </Border>
+        </ControlTemplate>
+    </ContextMenu.Template>
+    <MenuItem x:Name="PickItem" Header="_Pick color" Click="PickColor" />
+    <MenuItem Header="_History" Click="OpenHistory" />
+    <Separator Margin="8,4" Background="{DynamicResource BorderBrush}" />
+    <MenuItem Header="E_xit" Click="ExitApplication" />
+</ContextMenu>
