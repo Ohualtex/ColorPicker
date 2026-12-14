@@ -1,6 +1,6 @@
 # Color Picker
 
-A lightweight system tray application for Windows 11 x64 that samples screen colors and copies their HEX values to the clipboard. Built with C#, .NET 10, and Windows Forms.
+A system tray application for Windows 11 x64 that samples screen colors and copies their HEX values to the clipboard. Built with C# and .NET 10, with a WPF tray menu and history window.
 
 ## Usage
 
