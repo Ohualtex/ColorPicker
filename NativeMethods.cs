@@ -13,6 +13,7 @@ internal static partial class NativeMethods
     internal const uint ModShift = 0x0004;
     internal const uint ModNoRepeat = 0x4000;
     internal const uint InvalidPixel = 0xFFFFFFFF;
+    internal const uint ExcludeFromCapture = 0x11;
 
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
     internal delegate nint MouseHook(int code, nint message, nint data);
@@ -55,6 +56,13 @@ internal static partial class NativeMethods
 
     [LibraryImport("user32.dll")]
     internal static partial int ReleaseDC(nint window, nint dc);
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool SetWindowDisplayAffinity(nint window, uint affinity);
+
+    [LibraryImport("user32.dll")]
+    internal static partial nint SetCursor(nint cursor);
 
     [LibraryImport("gdi32.dll")]
     internal static partial uint GetPixel(nint dc, int x, int y);

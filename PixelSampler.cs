@@ -4,11 +4,8 @@ namespace ColorPicker;
 
 internal static class PixelSampler
 {
-    internal const int MagnifierSize = 7;
-    internal const int MagnifierRadius = MagnifierSize / 2;
-
-    internal static Rectangle MagnifierBounds(Point center) =>
-        new(center.X - MagnifierRadius, center.Y - MagnifierRadius, MagnifierSize, MagnifierSize);
+    internal static Rectangle MagnifierBounds(Point center, int size) =>
+        new(center.X - size / 2, center.Y - size / 2, size, size);
 
     internal static Color?[,]? ReadArea(Rectangle area, Point center)
     {

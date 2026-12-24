@@ -10,6 +10,7 @@ internal sealed class PickerApplication : ApplicationContext
     private const int PickMessage = 0x8001;
     private const int MagnifierMessage = 0x8002;
     private readonly PreviewWindow preview = new();
+    private readonly MagnifierZoom magnifier = new();
     private readonly System.Windows.Forms.Timer updates = new() { Interval = 33 };
     private readonly NativeMethods.MouseHook mouseCallback;
     private readonly MessageWindow messages;
@@ -28,7 +29,8 @@ internal sealed class PickerApplication : ApplicationContext
     private bool active;
     private bool leftDown;
     private bool pickPosted;
-    private bool magnifierEnabled;
+    private (Point Position, Color Color)? displayedSample;
+    private bool reportedMagnifierUnavailable;
 
     internal PickerApplication()
     {
@@ -99,7 +101,9 @@ internal sealed class PickerApplication : ApplicationContext
         }
 
         active = true;
-        magnifierEnabled = false;
+        magnifier.Reset();
+        displayedSample = null;
+        reportedMagnifierUnavailable = false;
         updates.Start();
         UpdatePreview();
     }
@@ -112,21 +116,24 @@ internal sealed class PickerApplication : ApplicationContext
         }
 
         Point pointer = Cursor.Position;
-        Rectangle sampleArea = magnifierEnabled
-            ? PixelSampler.MagnifierBounds(pointer)
-            : new Rectangle(pointer, new Size(1, 1));
-        if (preview.Visible && preview.Bounds.IntersectsWith(sampleArea))
+        if (magnifier.Level >= 0 && !preview.SupportsCenteredOverlay)
         {
-            // Wait for the old preview to disappear before sampling its area.
-            preview.Hide();
+            magnifier.Reset();
+        }
+
+        int size = magnifier.SampleSize;
+        Rectangle sampleArea = PixelSampler.MagnifierBounds(pointer, size);
+        if (preview.HideUnexcludedSurfaces(sampleArea))
+        {
             NativeMethods.DwmFlush();
         }
 
-        Color?[,]? pixels = magnifierEnabled ? PixelSampler.ReadArea(sampleArea, pointer) : null;
+        Color?[,]? pixels = size > 1 ? PixelSampler.ReadArea(sampleArea, pointer) : null;
         Color? color = pixels is null
             ? PixelSampler.Read(pointer)
-            : pixels[PixelSampler.MagnifierRadius, PixelSampler.MagnifierRadius];
-        preview.UpdateAt(pointer, color, pixels);
+            : pixels[size / 2, size / 2];
+        preview.UpdateAt(pointer, color, pixels, magnifier.Level);
+        displayedSample = color is Color rgb ? (pointer, rgb) : null;
     }
 
     private nint HandleMouse(int code, nint message, nint data)
@@ -165,14 +172,23 @@ internal sealed class PickerApplication : ApplicationContext
         return NativeMethods.CallNextHookEx(hook, code, message, data);
     }
 
-    private void SetMagnifier(bool enabled)
+    private void ScrollMagnifier(int delta)
     {
-        if (!active || pickPosted || magnifierEnabled == enabled)
+        if (!active || pickPosted || !magnifier.Scroll(delta))
         {
             return;
         }
 
-        magnifierEnabled = enabled;
+        if (magnifier.Level >= 0 && !preview.SupportsCenteredOverlay)
+        {
+            magnifier.Reset();
+            if (!reportedMagnifierUnavailable)
+            {
+                Notify("The magnifier is unavailable because its window could not be excluded from screen capture.");
+                reportedMagnifierUnavailable = true;
+            }
+        }
+
         UpdatePreview();
     }
 
@@ -185,20 +201,21 @@ internal sealed class PickerApplication : ApplicationContext
             return;
         }
 
-        bool wasOverPreview = preview.Visible && preview.Bounds.Contains(point);
+        Color? color = displayedSample is { } sample && sample.Position == point ? sample.Color : null;
         StopPicking();
-        if (wasOverPreview)
+        if (color is null)
         {
             NativeMethods.DwmFlush();
+            color = PixelSampler.Read(point);
         }
 
-        if (PixelSampler.Read(point) is not Color color)
+        if (color is not Color rgb)
         {
             Notify("The color at this position could not be read.");
             return;
         }
 
-        string hex = PixelSampler.Hex(color);
+        string hex = PixelSampler.Hex(rgb);
         if (CopyToClipboard(hex))
         {
             history.Remember(hex);
@@ -272,6 +289,7 @@ internal sealed class PickerApplication : ApplicationContext
         }
 
         active = false;
+        displayedSample = null;
         updates.Stop();
         preview.Hide();
         NativeMethods.UnregisterHotKey(messages.Handle, CancelHotkey);
@@ -348,7 +366,7 @@ internal sealed class PickerApplication : ApplicationContext
 
             if (message.Msg == MagnifierMessage)
             {
-                owner.SetMagnifier((int)message.WParam > 0);
+                owner.ScrollMagnifier((int)message.WParam);
                 return;
             }
 

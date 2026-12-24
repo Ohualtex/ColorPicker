@@ -1,112 +1,302 @@
+using System.Drawing.Drawing2D;
+
 namespace ColorPicker;
 
-internal sealed class PreviewWindow : Form
+internal sealed class PreviewWindow : IDisposable
 {
+    private static Color SurfaceColor => SystemInformation.HighContrast
+        ? SystemColors.Window : Color.FromArgb(32, 33, 39);
+    private static Color TextColor => SystemInformation.HighContrast
+        ? SystemColors.WindowText : Color.FromArgb(246, 244, 250);
+
+    private readonly OverlaySurface target = new(hideCursor: true);
+    private readonly OverlaySurface label = new(hideCursor: false);
     private Color? sample;
-    private Color?[,]? magnifierPixels;
+    private Color?[,]? pixels;
 
     internal PreviewWindow()
     {
-        AutoScaleMode = AutoScaleMode.None;
-        FormBorderStyle = FormBorderStyle.None;
-        ShowInTaskbar = false;
-        StartPosition = FormStartPosition.Manual;
-        TopMost = true;
-        DoubleBuffered = true;
-        BackColor = SystemColors.Window;
+        target.Paint += DrawTarget;
+        label.Paint += DrawLabel;
     }
 
-    protected override bool ShowWithoutActivation => true;
+    internal bool SupportsCenteredOverlay => target.CaptureExcluded;
 
-    protected override CreateParams CreateParams
+    internal bool HideUnexcludedSurfaces(Rectangle sampleArea)
     {
-        get
-        {
-            const int toolWindow = 0x00000080;
-            const int noActivate = 0x08000000;
-            var parameters = base.CreateParams;
-            parameters.ExStyle |= toolWindow | noActivate;
-            return parameters;
-        }
+        bool hidden = target.HideIfOverlapping(sampleArea);
+        return label.HideIfOverlapping(sampleArea) || hidden;
     }
 
-    internal void UpdateAt(Point pointer, Color? color, Color?[,]? pixels)
+    internal void UpdateAt(Point pointer, Color? color, Color?[,]? magnified, int level)
     {
-        Rectangle area = Screen.FromPoint(pointer).Bounds;
-        int gap = Scale(20);
-        int width = Scale(125);
-        int height = Scale(36) + (pixels is null ? 0 : GridSize + Scale(7));
-        int x = pointer.X + gap + width <= area.Right ? pointer.X + gap : pointer.X - gap - width;
-        int y = pointer.Y + gap + height <= area.Bottom ? pointer.Y + gap : pointer.Y - gap - height;
-        var bounds = new Rectangle(x, y, width, height);
-        if (Bounds != bounds)
+        Rectangle screen = Screen.FromPoint(pointer).Bounds;
+        bool labelChanged = sample != color;
+        sample = color;
+        pixels = magnified;
+
+        int radius = 0;
+        if (SupportsCenteredOverlay)
         {
-            Bounds = bounds;
+            int diameter = target.Scale(pixels is null ? 17 : 110 + 2 * level) | 1;
+            radius = diameter / 2;
+            Rectangle targetBounds = new(pointer.X - radius, pointer.Y - radius, diameter, diameter);
+            Rectangle visible = Rectangle.Intersect(screen, targetBounds);
+            visible.Offset(-targetBounds.X, -targetBounds.Y);
+            target.Place(targetBounds, visible, pixels is null ? SurfaceShape.Cross : SurfaceShape.Circle);
+            target.Invalidate();
+        }
+        else
+        {
+            HideTarget();
         }
 
-        if (sample != color || magnifierPixels != pixels)
+        int gap = label.Scale(12) + radius;
+        Size labelSize = new(label.Scale(108), label.Scale(32));
+        Rectangle labelBounds = PlaceLabel(pointer, gap, labelSize, screen);
+        label.Place(labelBounds, new Rectangle(Point.Empty, labelSize), SurfaceShape.Label);
+        if (labelChanged)
         {
-            sample = color;
-            magnifierPixels = pixels;
-            Invalidate();
-        }
-
-        if (!Visible)
-        {
-            Show();
+            label.Invalidate();
         }
     }
 
-    protected override void OnPaint(PaintEventArgs e)
+    internal static Rectangle PlaceLabel(Point pointer, int gap, Size size, Rectangle screen)
     {
-        base.OnPaint(e);
-        ControlPaint.DrawBorder(e.Graphics, ClientRectangle, SystemColors.WindowText, ButtonBorderStyle.Solid);
-        var swatch = new Rectangle(Scale(7), Scale(7), Scale(22), Scale(22));
-        if (sample is Color color)
+        int left = pointer.X + gap;
+        int top = Math.Clamp(pointer.Y - size.Height / 2, screen.Top, Math.Max(screen.Top, screen.Bottom - size.Height));
+        if (left + size.Width <= screen.Right)
         {
-            using var brush = new SolidBrush(color);
-            e.Graphics.FillRectangle(brush, swatch);
+            return new Rectangle(new Point(left, top), size);
         }
 
-        ControlPaint.DrawBorder(e.Graphics, swatch, SystemColors.WindowText, ButtonBorderStyle.Solid);
-        var label = new Rectangle(Scale(37), 0, ClientSize.Width - Scale(40), Scale(36));
-        TextRenderer.DrawText(e.Graphics, sample is Color rgb ? PixelSampler.Hex(rgb) : "—", Font, label,
-            SystemColors.WindowText, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
-
-        if (magnifierPixels is { } pixels)
+        left = pointer.X - gap - size.Width;
+        if (left >= screen.Left)
         {
-            DrawMagnifier(e.Graphics, pixels);
+            return new Rectangle(new Point(left, top), size);
+        }
+
+        left = Math.Clamp(pointer.X - size.Width / 2, screen.Left, Math.Max(screen.Left, screen.Right - size.Width));
+        top = pointer.Y + gap + size.Height <= screen.Bottom
+            ? pointer.Y + gap : Math.Max(screen.Top, pointer.Y - gap - size.Height);
+        return new Rectangle(new Point(left, top), size);
+    }
+
+    internal void Hide()
+    {
+        HideTarget();
+        label.Hide();
+        pixels = null;
+    }
+
+    private void HideTarget()
+    {
+        bool hadTarget = target.Visible;
+        target.Hide();
+        if (hadTarget)
+        {
+            NativeMethods.SetCursor(Cursors.Default.Handle);
         }
     }
 
-    private void DrawMagnifier(Graphics graphics, Color?[,] pixels)
+    private void DrawTarget(object? sender, PaintEventArgs e)
     {
-        int cellSize = Scale(14);
-        int left = (ClientSize.Width - GridSize) / 2;
-        int top = Scale(36);
-        graphics.FillRectangle(SystemBrushes.ControlDark, left, top, GridSize, GridSize);
+        Graphics graphics = e.Graphics;
+        int size = target.ClientSize.Width;
+        int middle = size / 2;
+        if (pixels is not { } grid)
+        {
+            using var outline = new Pen(SystemInformation.HighContrast ? SystemColors.Window : Color.FromArgb(24, 24, 27),
+                target.Scale(3));
+            graphics.DrawLine(outline, 0, middle, size - 1, middle);
+            graphics.DrawLine(outline, middle, 0, middle, size - 1);
+            graphics.DrawLine(Pens.White, 0, middle, size - 1, middle);
+            graphics.DrawLine(Pens.White, middle, 0, middle, size - 1);
+            return;
+        }
 
+        graphics.Clear(SurfaceColor);
+        int count = grid.GetLength(0);
         using var brush = new SolidBrush(Color.Black);
-        for (int y = 0; y < PixelSampler.MagnifierSize; y++)
+        for (int y = 0; y < count; y++)
         {
-            for (int x = 0; x < PixelSampler.MagnifierSize; x++)
+            int top = y * size / count;
+            int bottom = (y + 1) * size / count;
+            for (int x = 0; x < count; x++)
             {
-                if (pixels[x, y] is Color pixel)
+                if (grid[x, y] is Color pixel)
                 {
+                    int left = x * size / count;
+                    int right = (x + 1) * size / count;
                     brush.Color = pixel;
-                    graphics.FillRectangle(brush, left + x * cellSize, top + y * cellSize, cellSize, cellSize);
+                    graphics.FillRectangle(brush, left, top, right - left, bottom - top);
                 }
             }
         }
 
-        int centerOffset = PixelSampler.MagnifierRadius * cellSize;
-        var center = new Rectangle(left + centerOffset, top + centerOffset, cellSize - 1, cellSize - 1);
+        int edge = Math.Min(target.Scale(24), (size / count) | 1);
+        var center = new Rectangle(middle - edge / 2, middle - edge / 2, edge - 1, edge - 1);
         graphics.DrawRectangle(Pens.Black, center);
         center.Inflate(-1, -1);
         graphics.DrawRectangle(Pens.White, center);
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        graphics.DrawEllipse(Pens.White, 1, 1, size - 3, size - 3);
     }
 
-    private int GridSize => PixelSampler.MagnifierSize * Scale(14);
+    private void DrawLabel(object? sender, PaintEventArgs e)
+    {
+        Graphics graphics = e.Graphics;
+        graphics.Clear(SurfaceColor);
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        var edge = Rectangle.Inflate(label.ClientRectangle, -1, -1);
+        using var border = new Pen(SystemInformation.HighContrast ? TextColor : Color.FromArgb(79, 78, 92));
+        using var outline = RoundedPath(edge, label.Scale(6));
+        graphics.DrawPath(border, outline);
+        int swatchSize = label.Scale(16);
+        var swatch = new Rectangle(label.Scale(9), (label.ClientSize.Height - swatchSize) / 2, swatchSize, swatchSize);
+        if (sample is Color color)
+        {
+            using var fill = new SolidBrush(color);
+            using var swatchShape = RoundedPath(swatch, label.Scale(3));
+            graphics.FillPath(fill, swatchShape);
+        }
 
-    private int Scale(int value) => (value * DeviceDpi + 48) / 96;
+        var textArea = Rectangle.FromLTRB(swatch.Right + label.Scale(7), 0, label.ClientSize.Width - label.Scale(5), label.ClientSize.Height);
+        TextRenderer.DrawText(graphics, sample is Color rgb ? PixelSampler.Hex(rgb) : "—", label.Font,
+            textArea, TextColor, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
+    }
+
+    private static GraphicsPath RoundedPath(Rectangle bounds, int radius)
+    {
+        var path = new GraphicsPath();
+        int diameter = radius * 2;
+        path.AddArc(bounds.Left, bounds.Top, diameter, diameter, 180, 90);
+        path.AddArc(bounds.Right - diameter, bounds.Top, diameter, diameter, 270, 90);
+        path.AddArc(bounds.Right - diameter, bounds.Bottom - diameter, diameter, diameter, 0, 90);
+        path.AddArc(bounds.Left, bounds.Bottom - diameter, diameter, diameter, 90, 90);
+        path.CloseFigure();
+        return path;
+    }
+
+    public void Dispose()
+    {
+        Hide();
+        target.Dispose();
+        label.Dispose();
+    }
+
+    private enum SurfaceShape { Cross, Circle, Label }
+
+    private sealed class OverlaySurface : Form
+    {
+        private readonly bool hideCursor;
+        private bool captureExcluded;
+        private (SurfaceShape Shape, Size Size, Rectangle Clip, int Dpi)? shapeKey;
+
+        internal OverlaySurface(bool hideCursor)
+        {
+            this.hideCursor = hideCursor;
+            AutoScaleMode = AutoScaleMode.None;
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            StartPosition = FormStartPosition.Manual;
+            TopMost = true;
+            DoubleBuffered = true;
+            BackColor = SurfaceColor;
+        }
+
+        internal bool CaptureExcluded
+        {
+            get
+            {
+                _ = Handle;
+                return captureExcluded;
+            }
+        }
+
+        internal int Scale(int value) => (value * DeviceDpi + 48) / 96;
+
+        protected override bool ShowWithoutActivation => true;
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                const int toolWindow = 0x00000080;
+                const int noActivate = 0x08000000;
+                var parameters = base.CreateParams;
+                parameters.ExStyle |= toolWindow | noActivate;
+                return parameters;
+            }
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            captureExcluded = NativeMethods.SetWindowDisplayAffinity(Handle, NativeMethods.ExcludeFromCapture);
+        }
+
+        protected override void WndProc(ref Message message)
+        {
+            const int setCursor = 0x0020;
+            if (hideCursor && message.Msg == setCursor)
+            {
+                NativeMethods.SetCursor(0);
+                message.Result = 1;
+                return;
+            }
+
+            base.WndProc(ref message);
+        }
+
+        internal bool HideIfOverlapping(Rectangle area)
+        {
+            if (!Visible || captureExcluded || !Bounds.IntersectsWith(area))
+            {
+                return false;
+            }
+
+            Hide();
+            return true;
+        }
+
+        internal void Place(Rectangle bounds, Rectangle clip, SurfaceShape shape)
+        {
+            if (Bounds != bounds)
+            {
+                Bounds = bounds;
+            }
+
+            Size size = bounds.Size;
+            var key = (shape, size, clip, DeviceDpi);
+            if (shapeKey != key)
+            {
+                var local = new Rectangle(Point.Empty, size);
+                using var path = shape == SurfaceShape.Label ? RoundedPath(local, Scale(7)) : new GraphicsPath();
+                if (shape == SurfaceShape.Circle)
+                {
+                    path.AddEllipse(local);
+                }
+                else if (shape == SurfaceShape.Cross)
+                {
+                    int half = Scale(2);
+                    int thickness = half * 2 + 1;
+                    path.AddRectangle(new Rectangle(0, size.Height / 2 - half, size.Width, thickness));
+                    path.AddRectangle(new Rectangle(size.Width / 2 - half, 0, thickness, size.Height));
+                    path.FillMode = FillMode.Winding;
+                }
+
+                var region = new Region(path);
+                region.Intersect(clip);
+                Region = region;
+                shapeKey = key;
+                Invalidate();
+            }
+
+            if (!Visible)
+            {
+                Show();
+            }
+        }
+    }
 }
