@@ -69,7 +69,7 @@
     <AdornerDecorator>
         <Border x:Name="MenuSurface" Background="{DynamicResource TraySurfaceBrush}"
                 BorderBrush="{DynamicResource TrayBorderBrush}" BorderThickness="1"
-                CornerRadius="9" Padding="6" MinWidth="218" Focusable="True">
+                CornerRadius="9" Padding="6" MinWidth="218" Focusable="True" FocusVisualStyle="{x:Null}">
             <StackPanel KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Cycle">
                 <Button AutomationProperties.Name="Pick color" Click="PickColor">
                     <DockPanel>
