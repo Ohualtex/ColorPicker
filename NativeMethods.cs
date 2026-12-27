@@ -7,13 +7,17 @@ internal static partial class NativeMethods
     internal const int WmHotkey = 0x0312;
     internal const int WmLeftDown = 0x0201;
     internal const int WmLeftUp = 0x0202;
+    internal const int WmRightDown = 0x0204;
+    internal const int WmMiddleDown = 0x0207;
     internal const int WmMouseWheel = 0x020A;
+    internal const int WmXButtonDown = 0x020B;
     internal const int WhMouseLowLevel = 14;
     internal const uint ModControl = 0x0002;
     internal const uint ModShift = 0x0004;
     internal const uint ModNoRepeat = 0x4000;
     internal const uint InvalidPixel = 0xFFFFFFFF;
     internal const uint ExcludeFromCapture = 0x11;
+    internal const uint WindowMoveOnly = 0x0015; // SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE
 
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
     internal delegate nint MouseHook(int code, nint message, nint data);
@@ -50,6 +54,10 @@ internal static partial class NativeMethods
     [LibraryImport("user32.dll", EntryPoint = "PostMessageW")]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool PostMessage(nint window, int message, nint wParam, nint lParam);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool SetWindowPos(nint window, nint insertAfter, int x, int y, int width, int height, uint flags);
 
     [LibraryImport("user32.dll")]
     internal static partial nint GetDC(nint window);

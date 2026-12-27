@@ -15,7 +15,9 @@ internal sealed class PickerApplication : ApplicationContext
     private readonly System.Windows.Forms.Timer updates = new() { Interval = 33 };
     private readonly NativeMethods.MouseHook mouseCallback;
     private readonly MessageWindow messages;
+#if !WPF_INTERFACE
     private readonly ContextMenuStrip menu = new();
+#endif
     private readonly ColorHistory history = new(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "ColorPicker", "history.json"));
@@ -39,36 +41,42 @@ internal sealed class PickerApplication : ApplicationContext
         mouseCallback = HandleMouse;
         messages = new MessageWindow(this);
         updates.Tick += (_, _) => UpdatePreview();
-        menu.Items.Add("Pick color", null, (_, _) => StartPicking());
-        menu.Items.Add("History", null, (_, _) => ShowHistory());
 #if WPF_INTERFACE
         trayMenu = new TrayMenu(() =>
         {
             NativeMethods.DwmFlush();
             StartPicking();
         }, ShowColorHistory, ExitThread);
-        menu.Opening += (_, e) =>
-        {
-            e.Cancel = true;
-            trayMenu.OpenFromTray();
-        };
-#endif
+        System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(trayMenu);
+#else
+        menu.Items.Add("Pick color", null, (_, _) => StartPicking());
+        menu.Items.Add("History", null, (_, _) => ShowHistory());
         menu.Items.Add("Exit", null, (_, _) => ExitThread());
+#endif
         icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
         trayIcon = LoadTrayIcon();
         tray = new NotifyIcon
         {
             Icon = trayIcon ?? icon ?? SystemIcons.Application,
             Text = "Color Picker",
+#if !WPF_INTERFACE
             ContextMenuStrip = menu,
+#endif
             Visible = true,
         };
         tray.MouseClick += (_, e) =>
         {
+#if WPF_INTERFACE
+            if (e.Button is MouseButtons.Left or MouseButtons.Right)
+            {
+                trayMenu.OpenFromTray(Cursor.Position);
+            }
+#else
             if (e.Button == MouseButtons.Left)
             {
                 menu.Show(Cursor.Position);
             }
+#endif
         };
 
         if (NativeMethods.RegisterHotKey(messages.Handle, StartHotkey,
@@ -352,7 +360,9 @@ internal sealed class PickerApplication : ApplicationContext
             colorHistoryWindow?.Close();
 #endif
             icon?.Dispose();
+#if !WPF_INTERFACE
             menu.Dispose();
+#endif
             updates.Dispose();
             preview.Dispose();
         }
