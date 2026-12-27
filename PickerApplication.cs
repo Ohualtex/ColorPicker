@@ -9,6 +9,7 @@ internal sealed class PickerApplication : ApplicationContext
     private const int CancelHotkey = 2;
     private const int PickMessage = 0x8001;
     private const int MagnifierMessage = 0x8002;
+    private const string PickShortcut = "Ctrl+Shift+C";
     private readonly PreviewWindow preview = new();
     private readonly MagnifierZoom magnifier = new();
     private readonly System.Windows.Forms.Timer updates = new() { Interval = 33 };
@@ -20,6 +21,7 @@ internal sealed class PickerApplication : ApplicationContext
         "ColorPicker", "history.json"));
     private readonly NotifyIcon tray;
     private readonly Icon? icon;
+    private readonly Icon? trayIcon;
     private HistoryWindow? historyWindow;
 #if WPF_INTERFACE
     private ColorHistoryWindow? colorHistoryWindow;
@@ -53,23 +55,46 @@ internal sealed class PickerApplication : ApplicationContext
 #endif
         menu.Items.Add("Exit", null, (_, _) => ExitThread());
         icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
+        trayIcon = LoadTrayIcon();
         tray = new NotifyIcon
         {
-            Icon = icon ?? SystemIcons.Application,
+            Icon = trayIcon ?? icon ?? SystemIcons.Application,
             Text = "Color Picker",
             ContextMenuStrip = menu,
             Visible = true,
+        };
+        tray.MouseClick += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Left)
+            {
+                menu.Show(Cursor.Position);
+            }
         };
 
         if (NativeMethods.RegisterHotKey(messages.Handle, StartHotkey,
             NativeMethods.ModControl | NativeMethods.ModShift | NativeMethods.ModNoRepeat, (uint)Keys.C))
         {
-            tray.Text = "Color Picker (Ctrl+Shift+C)";
+            tray.Text = $"Color Picker ({PickShortcut})";
+#if WPF_INTERFACE
+            trayMenu.ShowPickShortcut(PickShortcut);
+#endif
         }
         else
         {
             Notify("Ctrl+Shift+C is unavailable. Use Pick color from the system tray menu.");
         }
+    }
+
+    private static Icon? LoadTrayIcon()
+    {
+        using Stream? stream = typeof(PickerApplication).Assembly.GetManifestResourceStream("ColorPicker.TrayIcon.ico");
+        if (stream is null)
+        {
+            return null;
+        }
+
+        using var source = new Icon(stream);
+        return (Icon)source.Clone();
     }
 
     private void StartPicking()
@@ -320,6 +345,7 @@ internal sealed class PickerApplication : ApplicationContext
             messages.DestroyHandle();
             tray.Visible = false;
             tray.Dispose();
+            trayIcon?.Dispose();
             historyWindow?.Dispose();
 #if WPF_INTERFACE
             trayMenu.Dispose();

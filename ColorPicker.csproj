@@ -23,4 +23,8 @@
   <ItemGroup Condition="'$(UseWpfInterface)' != 'true'">
     <Compile Remove="ColorHistoryWindow.xaml.cs;TrayMenu.xaml.cs;InterfacePalette.cs" />
   </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="assets/tray-eyedropper.ico" LogicalName="ColorPicker.TrayIcon.ico" />
+  </ItemGroup>
 </Project>

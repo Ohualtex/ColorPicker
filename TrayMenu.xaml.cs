@@ -18,8 +18,19 @@ internal partial class TrayMenu : System.Windows.Controls.ContextMenu, IDisposab
         this.exit = exit;
         InitializeComponent();
         InterfacePalette.ApplyHighContrast(Resources);
+        if (SystemParameters.HighContrast)
+        {
+            Resources["TraySurfaceBrush"] = System.Windows.SystemColors.WindowBrush;
+            Resources["TrayBorderBrush"] = System.Windows.SystemColors.WindowTextBrush;
+            Resources["TrayHoverBrush"] = System.Windows.SystemColors.HighlightBrush;
+            Resources["TrayHoverTextBrush"] = System.Windows.SystemColors.HighlightTextBrush;
+            Resources["TrayFocusBrush"] = System.Windows.SystemColors.HighlightTextBrush;
+        }
+
         Opened += (_, _) => PickItem.Focus();
     }
+
+    internal void ShowPickShortcut(string shortcut) => PickItem.InputGestureText = shortcut;
 
     internal void OpenFromTray()
     {
