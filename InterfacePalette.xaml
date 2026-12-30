@@ -7,5 +7,6 @@
     <SolidColorBrush x:Key="BorderBrush" Color="#686875" />
     <SolidColorBrush x:Key="AccentBrush" Color="#6D28D9" />
     <SolidColorBrush x:Key="AccentTextBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="SelectedRowBrush" Color="#30263E" />
     <SolidColorBrush x:Key="CopySuccessBrush" Color="#A7F3D0" />
 </ResourceDictionary>

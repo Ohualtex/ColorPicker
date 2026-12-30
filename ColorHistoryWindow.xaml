@@ -44,11 +44,23 @@
         </Style>
 
         <DataTemplate x:Key="ColorRow">
-            <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="7" Padding="8" Margin="0,0,0,5">
+            <Border CornerRadius="7" Padding="7" Margin="0,0,0,5" BorderThickness="1">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding DetailsOpen}" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource SelectedRowBrush}" />
+                                <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
@@ -63,6 +75,9 @@
                     <Button Grid.Column="3" Content="{StaticResource CopyGlyph}" Click="CopyColor"
                             AutomationProperties.Name="{Binding CopyAccessibleName}"
                             Style="{StaticResource IconActionStyle}" ToolTip="Copy HEX" Margin="4,0" />
+                    <Button Grid.Column="4" Content="{StaticResource DetailsGlyph}" Click="OpenDetails"
+                            AutomationProperties.Name="{Binding DetailsAccessibleName}"
+                            Style="{StaticResource IconActionStyle}" ToolTip="Color details" />
                 </Grid>
             </Border>
         </DataTemplate>

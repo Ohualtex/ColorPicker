@@ -27,6 +27,7 @@ internal sealed class PickerApplication : ApplicationContext
     private HistoryWindow? historyWindow;
 #if WPF_INTERFACE
     private ColorHistoryWindow? colorHistoryWindow;
+    private ColorDetailsWindow? colorDetailsWindow;
     private readonly TrayMenu trayMenu;
 #endif
     private nint hook;
@@ -263,11 +264,11 @@ internal sealed class PickerApplication : ApplicationContext
         }
     }
 
-    private static bool CopyToClipboard(string hex)
+    private static bool CopyToClipboard(string value)
     {
         try
         {
-            Clipboard.SetDataObject(hex, true, 5, 20);
+            Clipboard.SetDataObject(value, true, 5, 20);
             return true;
         }
         catch (ExternalException)
@@ -303,7 +304,7 @@ internal sealed class PickerApplication : ApplicationContext
         historyWindow?.Close();
         if (colorHistoryWindow is null)
         {
-            var window = new ColorHistoryWindow(history, CopyToClipboard);
+            var window = new ColorHistoryWindow(history, CopyToClipboard, ShowColorDetails);
             System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(window);
             window.Closed += (_, _) => colorHistoryWindow = null;
             colorHistoryWindow = window;
@@ -311,6 +312,30 @@ internal sealed class PickerApplication : ApplicationContext
         }
 
         colorHistoryWindow?.Activate();
+    }
+
+    private void ShowColorDetails(string hex)
+    {
+        var window = colorDetailsWindow;
+        if (window is null)
+        {
+            window = new ColorDetailsWindow(CopyToClipboard) { Owner = colorHistoryWindow };
+            System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(window);
+            window.Closed += (_, _) =>
+            {
+                colorDetailsWindow = null;
+                colorHistoryWindow?.RestoreDetailsFocus();
+            };
+            colorDetailsWindow = window;
+        }
+
+        window.ShowColor(hex);
+        if (!window.IsVisible)
+        {
+            window.Show();
+        }
+
+        window.Activate();
     }
 #endif
 
@@ -357,6 +382,7 @@ internal sealed class PickerApplication : ApplicationContext
             historyWindow?.Dispose();
 #if WPF_INTERFACE
             trayMenu.Dispose();
+            colorDetailsWindow?.Close();
             colorHistoryWindow?.Close();
 #endif
             icon?.Dispose();

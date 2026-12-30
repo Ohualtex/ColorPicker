@@ -1,0 +1,55 @@
+<Window x:Class="ColorPicker.ColorDetailsWindow"
+        x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Color Details" Width="370" SizeToContent="Height"
+        ResizeMode="NoResize" WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource WindowBrush}" Foreground="{DynamicResource TextBrush}"
+        FontSize="14" PreviewKeyDown="CloseOnEscape" FocusManager.FocusedElement="{Binding ElementName=Preview}">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="InterfacePalette.xaml" />
+                <ResourceDictionary Source="ColorActionStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <DataTemplate x:Key="ColorFormatRow">
+                <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,6">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="40" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Label}" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource MutedBrush}" FontWeight="SemiBold" />
+                        <TextBox Grid.Column="1" Text="{Binding Value, Mode=OneWay}" IsReadOnly="True"
+                                 AutomationProperties.Name="{Binding Label}" IsTabStop="False"
+                                 Background="Transparent" Foreground="{DynamicResource TextBrush}"
+                                 FontFamily="Consolas" BorderThickness="0" Padding="0"
+                                 TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <Button Grid.Column="2" Content="{StaticResource CopyGlyph}"
+                                AutomationProperties.Name="{Binding CopyLabel}" ToolTip="{Binding CopyLabel}"
+                                Click="CopyFormat" Style="{StaticResource IconActionStyle}" />
+                    </Grid>
+                </Border>
+            </DataTemplate>
+        </ResourceDictionary>
+    </Window.Resources>
+    <StackPanel Margin="16">
+        <Border x:Name="Preview" Background="{DynamicResource SurfaceBrush}" Focusable="True"
+                FocusVisualStyle="{x:Null}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="7" Padding="11" Margin="0,0,13,0">
+            <StackPanel Orientation="Horizontal">
+                <Border x:Name="Swatch" Width="55" Height="55" CornerRadius="6"
+                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Margin="0,0,13,0" />
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="Selected color" Foreground="{DynamicResource MutedBrush}" FontSize="12" />
+                    <TextBlock x:Name="SelectedHex" FontFamily="Consolas" FontSize="21" FontWeight="SemiBold" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+        <ItemsControl x:Name="Formats" ItemTemplate="{StaticResource ColorFormatRow}" Focusable="False" />
+        <TextBlock x:Name="Status" Foreground="{DynamicResource MutedBrush}" FontSize="12"
+                   AutomationProperties.LiveSetting="Polite" MinHeight="18" TextWrapping="Wrap" Margin="0,7,0,0" />
+    </StackPanel>
+</Window>
