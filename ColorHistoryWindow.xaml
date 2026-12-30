@@ -11,41 +11,8 @@
       <ResourceDictionary>
         <ResourceDictionary.MergedDictionaries>
             <ResourceDictionary Source="InterfacePalette.xaml" />
+            <ResourceDictionary Source="ColorActionStyles.xaml" />
         </ResourceDictionary.MergedDictionaries>
-
-        <Style x:Key="ActionStyle" TargetType="Button">
-            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
-            <Setter Property="Padding" Value="10,5" />
-            <Setter Property="MinWidth" Value="59" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Chrome" Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
-                                CornerRadius="5" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource TextBrush}" />
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource TextBrush}" />
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Chrome" Property="Opacity" Value="0.75" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="Chrome" Property="Opacity" Value="0.5" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
 
         <Style x:Key="FilterStyle" TargetType="RadioButton">
             <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -93,9 +60,9 @@
                     <Button Grid.Column="2" Content="{Binding PinLabel}" Click="TogglePin"
                             AutomationProperties.Name="{Binding PinAccessibleName}"
                             Style="{StaticResource ActionStyle}" Margin="4,0" />
-                    <Button Grid.Column="3" Content="Copy" Click="CopyColor"
+                    <Button Grid.Column="3" Content="{StaticResource CopyGlyph}" Click="CopyColor"
                             AutomationProperties.Name="{Binding CopyAccessibleName}"
-                            Style="{StaticResource ActionStyle}" />
+                            Style="{StaticResource IconActionStyle}" ToolTip="Copy HEX" Margin="4,0" />
                 </Grid>
             </Border>
         </DataTemplate>
@@ -134,6 +101,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock x:Name="Status" TextWrapping="Wrap" VerticalAlignment="Center"
+                       AutomationProperties.LiveSetting="Polite"
                        Foreground="{DynamicResource MutedBrush}" Margin="0,0,10,0" />
             <Button x:Name="ClearButton" Grid.Column="1" Content="Clear history" Click="ClearHistory"
                     Style="{StaticResource ActionStyle}" />

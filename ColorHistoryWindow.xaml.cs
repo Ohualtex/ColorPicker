@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Input;
-using System.Windows.Threading;
 using WpfButton = System.Windows.Controls.Button;
 using WpfColorConverter = System.Windows.Media.ColorConverter;
 using WpfSolidColorBrush = System.Windows.Media.SolidColorBrush;
@@ -11,7 +10,7 @@ internal partial class ColorHistoryWindow : Window
 {
     private readonly ColorHistory history;
     private readonly Func<string, bool> copy;
-    private readonly DispatcherTimer statusTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+    private readonly ColorActionFeedback feedback;
 
     internal ColorHistoryWindow(ColorHistory history, Func<string, bool> copy)
     {
@@ -19,13 +18,8 @@ internal partial class ColorHistoryWindow : Window
         this.copy = copy;
         InitializeComponent();
         InterfacePalette.ApplyHighContrast(Resources);
-
-        statusTimer.Tick += (_, _) =>
-        {
-            statusTimer.Stop();
-            Status.Text = string.Empty;
-        };
-        Closed += (_, _) => statusTimer.Stop();
+        feedback = new ColorActionFeedback(Status);
+        Closed += (_, _) => feedback.Clear();
         RefreshHistory();
     }
 
@@ -63,10 +57,9 @@ internal partial class ColorHistoryWindow : Window
 
     private void CopyColor(object sender, RoutedEventArgs e)
     {
-        if (sender is WpfButton { DataContext: ColorRow row })
+        if (sender is WpfButton { DataContext: ColorRow row } button)
         {
-            bool copied = copy(row.Hex);
-            ShowStatus(copied ? $"Copied {row.Hex}" : "Could not copy to the clipboard.", copied);
+            feedback.Copy(button, row.Hex, copy);
         }
     }
 
@@ -76,7 +69,7 @@ internal partial class ColorHistoryWindow : Window
         {
             bool saved = row.Pinned ? history.Unpin(row.Hex) : history.Pin(row.Hex);
             RefreshHistory();
-            ShowStatus(saved ? $"{(row.Pinned ? "Unpinned" : "Pinned")} {row.Hex}"
+            feedback.Show(saved ? $"{(row.Pinned ? "Unpinned" : "Pinned")} {row.Hex}"
                 : "Change applied for this session only.", saved);
         }
     }
@@ -92,17 +85,7 @@ internal partial class ColorHistoryWindow : Window
         bool saved = history.Clear();
         RefreshHistory();
         (PinnedFilter.IsChecked == true ? PinnedFilter : AllFilter).Focus();
-        ShowStatus(saved ? "Recent colors cleared." : "Recent colors cleared for this session only.", saved);
-    }
-
-    private void ShowStatus(string message, bool dismiss)
-    {
-        statusTimer.Stop();
-        Status.Text = message;
-        if (dismiss)
-        {
-            statusTimer.Start();
-        }
+        feedback.Show(saved ? "Recent colors cleared." : "Recent colors cleared for this session only.", saved);
     }
 
     private sealed class ColorRow(string hex, bool pinned)

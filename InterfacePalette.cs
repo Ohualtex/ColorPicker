@@ -18,5 +18,6 @@ internal static class InterfacePalette
         resources["BorderBrush"] = System.Windows.SystemColors.WindowTextBrush;
         resources["AccentBrush"] = System.Windows.SystemColors.HighlightBrush;
         resources["AccentTextBrush"] = System.Windows.SystemColors.HighlightTextBrush;
+        resources["CopySuccessBrush"] = System.Windows.SystemColors.WindowTextBrush;
     }
 }

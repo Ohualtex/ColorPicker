@@ -21,7 +21,7 @@
   </PropertyGroup>
 
   <ItemGroup Condition="'$(UseWpfInterface)' != 'true'">
-    <Compile Remove="ColorHistoryWindow.xaml.cs;TrayMenu.xaml.cs;InterfacePalette.cs" />
+    <Compile Remove="ColorActionFeedback.cs;ColorHistoryWindow.xaml.cs;TrayMenu.xaml.cs;InterfacePalette.cs" />
   </ItemGroup>
 
   <ItemGroup>
