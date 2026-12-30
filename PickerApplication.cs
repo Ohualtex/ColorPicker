@@ -1,5 +1,8 @@
 using System.IO;
 using System.Runtime.InteropServices;
+#if WPF_INTERFACE
+using System.Windows.Media.Imaging;
+#endif
 
 namespace ColorPicker;
 
@@ -22,10 +25,10 @@ internal sealed class PickerApplication : ApplicationContext
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "ColorPicker", "history.json"));
     private readonly NotifyIcon tray;
-    private readonly Icon? icon;
-    private readonly Icon? trayIcon;
+    private readonly Icon appIcon;
     private HistoryWindow? historyWindow;
 #if WPF_INTERFACE
+    private readonly BitmapFrame windowIcon;
     private ColorHistoryWindow? colorHistoryWindow;
     private ColorDetailsWindow? colorDetailsWindow;
     private readonly TrayMenu trayMenu;
@@ -39,6 +42,16 @@ internal sealed class PickerApplication : ApplicationContext
 
     internal PickerApplication()
     {
+        using Stream iconStream = typeof(PickerApplication).Assembly.GetManifestResourceStream("ColorPicker.AppIcon.ico")
+            ?? throw new InvalidOperationException("The application icon resource is missing.");
+        using var sourceIcon = new Icon(iconStream);
+        appIcon = (Icon)sourceIcon.Clone();
+#if WPF_INTERFACE
+        iconStream.Position = 0;
+        windowIcon = BitmapFrame.Create(iconStream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+        windowIcon.Freeze();
+#endif
+
         mouseCallback = HandleMouse;
         messages = new MessageWindow(this);
         updates.Tick += (_, _) => UpdatePreview();
@@ -47,18 +60,16 @@ internal sealed class PickerApplication : ApplicationContext
         {
             NativeMethods.DwmFlush();
             StartPicking();
-        }, ShowColorHistory, ExitThread);
+        }, ShowColorHistory, ExitThread) { Icon = windowIcon };
         System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(trayMenu);
 #else
         menu.Items.Add("Pick color", null, (_, _) => StartPicking());
         menu.Items.Add("History", null, (_, _) => ShowHistory());
         menu.Items.Add("Exit", null, (_, _) => ExitThread());
 #endif
-        icon = Icon.ExtractAssociatedIcon(Environment.ProcessPath!);
-        trayIcon = LoadTrayIcon();
         tray = new NotifyIcon
         {
-            Icon = trayIcon ?? icon ?? SystemIcons.Application,
+            Icon = appIcon,
             Text = "Color Picker",
 #if !WPF_INTERFACE
             ContextMenuStrip = menu,
@@ -92,18 +103,6 @@ internal sealed class PickerApplication : ApplicationContext
         {
             Notify("Ctrl+Shift+C is unavailable. Use Pick color from the system tray menu.");
         }
-    }
-
-    private static Icon? LoadTrayIcon()
-    {
-        using Stream? stream = typeof(PickerApplication).Assembly.GetManifestResourceStream("ColorPicker.TrayIcon.ico");
-        if (stream is null)
-        {
-            return null;
-        }
-
-        using var source = new Icon(stream);
-        return (Icon)source.Clone();
     }
 
     private void StartPicking()
@@ -284,11 +283,7 @@ internal sealed class PickerApplication : ApplicationContext
 #endif
         if (historyWindow is null)
         {
-            historyWindow = new HistoryWindow(history, CopyToClipboard);
-            if (icon is not null)
-            {
-                historyWindow.Icon = icon;
-            }
+            historyWindow = new HistoryWindow(history, CopyToClipboard) { Icon = appIcon };
 
             historyWindow.FormClosed += (_, _) => historyWindow = null;
             historyWindow.Show();
@@ -304,7 +299,7 @@ internal sealed class PickerApplication : ApplicationContext
         historyWindow?.Close();
         if (colorHistoryWindow is null)
         {
-            var window = new ColorHistoryWindow(history, CopyToClipboard, ShowColorDetails);
+            var window = new ColorHistoryWindow(history, CopyToClipboard, ShowColorDetails) { Icon = windowIcon };
             System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(window);
             window.Closed += (_, _) => colorHistoryWindow = null;
             colorHistoryWindow = window;
@@ -319,7 +314,7 @@ internal sealed class PickerApplication : ApplicationContext
         var window = colorDetailsWindow;
         if (window is null)
         {
-            window = new ColorDetailsWindow(CopyToClipboard) { Owner = colorHistoryWindow };
+            window = new ColorDetailsWindow(CopyToClipboard) { Owner = colorHistoryWindow, Icon = windowIcon };
             System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(window);
             window.Closed += (_, _) =>
             {
@@ -378,14 +373,13 @@ internal sealed class PickerApplication : ApplicationContext
             messages.DestroyHandle();
             tray.Visible = false;
             tray.Dispose();
-            trayIcon?.Dispose();
             historyWindow?.Dispose();
 #if WPF_INTERFACE
             trayMenu.Dispose();
             colorDetailsWindow?.Close();
             colorHistoryWindow?.Close();
 #endif
-            icon?.Dispose();
+            appIcon.Dispose();
 #if !WPF_INTERFACE
             menu.Dispose();
 #endif

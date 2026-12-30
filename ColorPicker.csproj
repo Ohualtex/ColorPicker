@@ -10,7 +10,7 @@
     <AssemblyName>ColorPicker</AssemblyName>
     <Product>Color Picker</Product>
     <Version>0.0.1</Version>
-    <ApplicationIcon Condition="Exists('assets/eyedropper.ico')">assets/eyedropper.ico</ApplicationIcon>
+    <ApplicationIcon>assets/color-picker.ico</ApplicationIcon>
     <DefaultItemExcludes>$(DefaultItemExcludes);dist/**</DefaultItemExcludes>
     <UseWpfInterface Condition="'$(UseWpfInterface)' == ''">true</UseWpfInterface>
   </PropertyGroup>
@@ -25,6 +25,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="assets/tray-eyedropper.ico" LogicalName="ColorPicker.TrayIcon.ico" />
+    <EmbeddedResource Include="$(ApplicationIcon)" LogicalName="ColorPicker.AppIcon.ico" />
   </ItemGroup>
 </Project>
