@@ -1,6 +1,6 @@
 # Color Picker
 
-A system tray application for Windows 11 x64 that samples screen colors and copies their HEX values to the clipboard. Built with C# and .NET 10, with a WPF tray menu and history window.
+A system tray color picker for Windows 11 x64. It samples screen colors, copies HEX values to the clipboard, and shows saved colors in HEX, RGB, and HSL. Built with C#, .NET 10, and WPF.
 
 ## Usage
 
@@ -12,13 +12,21 @@ A system tray application for Windows 11 x64 that samples screen colors and copi
 
 If the keyboard shortcut is unavailable, use the tray menu to start picking.
 
-Choose **History** from the tray menu to open the Color History window. Use **All** for pinned and recent colors, or **Pinned** to see only pinned colors. Each row has **Copy** and **Pin** or **Unpin** actions. The recent list holds up to 20 distinct colors. Both lists are saved locally across sessions. **Clear history** removes recent colors and keeps pinned colors.
+### Color History
+
+Choose **History** from the tray menu. Use **All** for pinned and recent colors, or **Pinned** to see only pinned colors. Use the copy icon on a row to copy its HEX value, or choose **Pin** or **Unpin** to manage your pinned colors.
+
+The recent list holds up to 20 distinct colors. Both lists are saved locally across sessions. **Clear history** removes recent colors and keeps pinned colors.
+
+### Color Details
+
+Click the information icon next to a recent or pinned color to open **Color Details**. The window shows a swatch, its HEX value, and CSS `rgb()` and `hsl()` values. Each format has its own copy icon. Open another color's details to update the same window, or press `Esc` to close it.
 
 ## Status and limitations
 
 The application targets standard SDR desktop content. Compatibility with HDR, protected content, and full-screen games is unverified.
 
-Custom output formats and a color details window are planned for future development.
+Custom output formats are planned.
 
 ## Build
 
