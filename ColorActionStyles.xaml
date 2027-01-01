@@ -37,6 +37,8 @@
     <Geometry x:Key="CopyGlyph">M 6,5 H 13 V 14 H 6 Z M 4,11 H 2 V 2 H 10 V 3</Geometry>
     <Geometry x:Key="DetailsGlyph">M 14,8 A 6,6 0 1 1 2,8 A 6,6 0 1 1 14,8 M 8,7.5 V 11 M 8,5 V 5.2</Geometry>
     <Geometry x:Key="CopiedGlyph">M 3,8 L 6.5,11.5 L 13,5</Geometry>
+    <Geometry x:Key="PinGlyph">M 5,2 H 11 L 10,4 V 7 L 12,9 V 10 H 4 V 9 L 6,7 V 4 Z M 8,10 V 15</Geometry>
+    <Geometry x:Key="PinnedGlyph">M 5,2 H 11 L 10,4 V 7 L 12,9 V 10 H 4 V 9 L 6,7 V 4 Z M 8,10 V 15</Geometry>
 
     <Style x:Key="IconActionStyle" TargetType="Button" BasedOn="{StaticResource ActionStyle}">
         <Setter Property="Width" Value="32" />
@@ -53,6 +55,10 @@
                     <DataTemplate.Triggers>
                         <DataTrigger Binding="{Binding}" Value="{StaticResource CopiedGlyph}">
                             <Setter TargetName="Glyph" Property="Stroke" Value="{DynamicResource CopySuccessBrush}" />
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding}" Value="{StaticResource PinnedGlyph}">
+                            <Setter TargetName="Glyph" Property="Fill"
+                                    Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                         </DataTrigger>
                     </DataTemplate.Triggers>
                 </DataTemplate>

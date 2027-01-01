@@ -6,12 +6,9 @@ internal sealed class HistoryWindow : Form
     private static Color Surface => SystemInformation.HighContrast ? SystemColors.Control : Color.FromArgb(39, 39, 42);
     private static Color TextColor => SystemInformation.HighContrast ? SystemColors.WindowText : Color.FromArgb(250, 250, 250);
     private static Color Border => SystemInformation.HighContrast ? SystemColors.WindowText : Color.FromArgb(113, 113, 122);
-    private static Color Accent => SystemInformation.HighContrast ? SystemColors.Highlight : Color.FromArgb(109, 40, 217);
-
     private readonly ColorHistory history;
     private readonly Func<string, bool> copy;
-    private readonly RadioButton allFilter = CreateFilter("All");
-    private readonly RadioButton pinnedFilter = CreateFilter("Pinned");
+    private readonly ToolTip tooltips = new();
     private readonly Button clearButton = CreateButton("Clear history");
     private readonly Label status = new() { AutoSize = true, AccessibleRole = AccessibleRole.StatusBar };
     private readonly Panel scroll = new() { AutoScroll = true, Dock = DockStyle.Fill, TabStop = false };
@@ -37,34 +34,26 @@ internal sealed class HistoryWindow : Form
         MinimizeBox = false;
         MaximizeBox = false;
 
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Padding = new Padding(12) };
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Padding = new Padding(12) };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-        var filters = new FlowLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, WrapContents = false, TabIndex = 0 };
-        allFilter.Checked = true;
-        filters.Controls.AddRange([allFilter, pinnedFilter]);
-        layout.Controls.Add(filters, 0, 0);
-
         rows.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        scroll.TabIndex = 1;
+        scroll.TabIndex = 0;
         scroll.Controls.Add(rows);
-        layout.Controls.Add(scroll, 0, 1);
+        layout.Controls.Add(scroll, 0, 0);
 
-        var footer = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 2, TabIndex = 2 };
+        var footer = new TableLayoutPanel { AutoSize = true, Dock = DockStyle.Fill, ColumnCount = 2, TabIndex = 1 };
         footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         footer.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         status.Dock = DockStyle.Fill;
         status.TextAlign = ContentAlignment.MiddleLeft;
         footer.Controls.Add(status, 0, 0);
         footer.Controls.Add(clearButton, 1, 0);
-        layout.Controls.Add(footer, 0, 2);
+        layout.Controls.Add(footer, 0, 1);
         Controls.Add(layout);
 
-        allFilter.CheckedChanged += (_, _) => FilterChanged(allFilter);
-        pinnedFilter.CheckedChanged += (_, _) => FilterChanged(pinnedFilter);
         clearButton.Click += (_, _) => ClearHistory();
         statusTimer.Tick += (_, _) =>
         {
@@ -100,21 +89,14 @@ internal sealed class HistoryWindow : Form
             rows.RowCount = 0;
             rows.RowStyles.Clear();
 
-            if (pinnedFilter.Checked && history.Pinned.Count == 0)
-            {
-                AddText("No pinned colors yet.");
-            }
-            else if (history.Pinned.Count == 0 && history.Entries.Count == 0)
+            if (history.Pinned.Count == 0 && history.Entries.Count == 0)
             {
                 AddText("Pick a color to start your history.");
             }
             else
             {
                 AddSection("Pinned colors", history.Pinned, pinned: true);
-                if (allFilter.Checked)
-                {
-                    AddSection("Recent colors", history.Entries, pinned: false);
-                }
+                AddSection("Recent colors", history.Entries, pinned: false);
             }
 
             clearButton.Enabled = history.Entries.Count > 0;
@@ -130,7 +112,10 @@ internal sealed class HistoryWindow : Form
             TableLayoutPanel? row = rows.Controls.OfType<TableLayoutPanel>()
                 .FirstOrDefault(item => (string?)item.Tag == focusedColor);
             Control? next = row?.GetControlFromPosition(focusedCopy ? 3 : 2, 0);
-            (next ?? (pinnedFilter.Checked ? pinnedFilter : allFilter)).Focus();
+            if (next?.Focus() != true)
+            {
+                SelectNextControl(null, true, true, true, false);
+            }
         }
     }
 
@@ -161,8 +146,12 @@ internal sealed class HistoryWindow : Form
                 BorderStyle = BorderStyle.FixedSingle, Margin = new Padding(Scale(3), 0, Scale(8), 0), TabStop = false,
             };
             var hexLabel = new Label { Text = hex, AutoSize = true, Anchor = AnchorStyles.Left };
-            var pinButton = CreateButton(pinned ? "Unpin" : "Pin");
-            pinButton.AccessibleName = $"{pinButton.Text} {hex}";
+            var pinButton = CreateButton(string.Empty);
+            pinButton.AutoSize = false;
+            pinButton.Size = new Size(Scale(32), Scale(28));
+            pinButton.AccessibleName = $"{(pinned ? "Unpin" : "Pin")} {hex}";
+            tooltips.SetToolTip(pinButton, pinned ? "Unpin" : "Pin");
+            pinButton.Paint += (_, e) => DrawPin(e.Graphics, pinButton.ClientSize, pinned);
             pinButton.Click += (_, _) => SetPinned(hex, !pinned);
             var copyButton = CreateButton("Copy");
             copyButton.AccessibleName = $"Copy {hex}";
@@ -193,15 +182,6 @@ internal sealed class HistoryWindow : Form
         rows.Controls.Add(item, 0, index);
     }
 
-    private void FilterChanged(RadioButton filter)
-    {
-        if (filter.Checked)
-        {
-            scroll.AutoScrollPosition = Point.Empty;
-            RefreshHistory();
-        }
-    }
-
     private void SetPinned(string hex, bool pinned)
     {
         bool saved = pinned ? history.Pin(hex) : history.Unpin(hex);
@@ -219,7 +199,7 @@ internal sealed class HistoryWindow : Form
 
         bool saved = history.Clear();
         RefreshHistory();
-        (pinnedFilter.Checked ? pinnedFilter : allFilter).Focus();
+        SelectNextControl(null, true, true, true, false);
         SetStatus(saved ? "Recent colors cleared." : "Recent colors cleared for this session only.", dismiss: saved);
     }
 
@@ -240,16 +220,23 @@ internal sealed class HistoryWindow : Form
         return button;
     }
 
-    private static RadioButton CreateFilter(string text)
+    private void DrawPin(Graphics graphics, Size buttonSize, bool pinned)
     {
-        var filter = new RadioButton { Text = text, Appearance = Appearance.Button, AutoSize = true, UseVisualStyleBackColor = false };
-        StyleButton(filter);
-        filter.CheckedChanged += (_, _) =>
+        float size = Scale(16);
+        graphics.TranslateTransform((buttonSize.Width - size) / 2, (buttonSize.Height - size) / 2);
+        graphics.ScaleTransform(size / 16, size / 16);
+        graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+        Point[] outline = [new(5, 2), new(11, 2), new(10, 4), new(10, 7), new(12, 9),
+            new(12, 10), new(4, 10), new(4, 9), new(6, 7), new(6, 4)];
+        using var pen = new Pen(TextColor, 1.5f) { LineJoin = System.Drawing.Drawing2D.LineJoin.Round };
+        if (pinned)
         {
-            filter.BackColor = filter.Checked ? Accent : Surface;
-            filter.ForeColor = filter.Checked && SystemInformation.HighContrast ? SystemColors.HighlightText : TextColor;
-        };
-        return filter;
+            using var brush = new SolidBrush(TextColor);
+            graphics.FillPolygon(brush, outline);
+        }
+
+        graphics.DrawPolygon(pen, outline);
+        graphics.DrawLine(pen, 8, 10, 8, 15);
     }
 
     private static void StyleButton(ButtonBase button)
@@ -275,6 +262,7 @@ internal sealed class HistoryWindow : Form
         if (disposing)
         {
             statusTimer.Dispose();
+            tooltips.Dispose();
         }
 
         base.Dispose(disposing);

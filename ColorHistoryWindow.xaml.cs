@@ -2,6 +2,8 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
 using WpfButton = System.Windows.Controls.Button;
+using WpfContentPresenter = System.Windows.Controls.ContentPresenter;
+using WpfItemsControl = System.Windows.Controls.ItemsControl;
 using WpfColorConverter = System.Windows.Media.ColorConverter;
 using WpfSolidColorBrush = System.Windows.Media.SolidColorBrush;
 
@@ -13,7 +15,6 @@ internal partial class ColorHistoryWindow : Window
     private readonly Func<string, bool> copy;
     private readonly Action<string> showDetails;
     private readonly ColorActionFeedback feedback;
-    private WpfButton? detailsButton;
     private string? detailHex;
 
     internal ColorHistoryWindow(ColorHistory history, Func<string, bool> copy, Action<string> showDetails)
@@ -30,10 +31,10 @@ internal partial class ColorHistoryWindow : Window
 
     internal void RefreshHistory()
     {
-        var focusedRow = (Keyboard.FocusedElement as WpfButton)?.DataContext as ColorRow;
-        bool pinnedOnly = PinnedFilter.IsChecked == true;
+        var focusedButton = Keyboard.FocusedElement as WpfButton;
+        var focusedRow = focusedButton?.DataContext as ColorRow;
         bool showPinned = history.Pinned.Count > 0;
-        bool showRecent = !pinnedOnly && history.Entries.Count > 0;
+        bool showRecent = history.Entries.Count > 0;
         PinnedRows.ItemsSource = history.Pinned.Select(hex => new ColorRow(hex, pinned: true, hex == detailHex)).ToArray();
         RecentRows.ItemsSource = showRecent
             ? history.Entries.Select(hex => new ColorRow(hex, pinned: false, hex == detailHex)).ToArray()
@@ -41,23 +42,12 @@ internal partial class ColorHistoryWindow : Window
         PinnedSection.Visibility = showPinned ? Visibility.Visible : Visibility.Collapsed;
         RecentSection.Visibility = showRecent ? Visibility.Visible : Visibility.Collapsed;
         EmptyHint.Visibility = showPinned || showRecent ? Visibility.Collapsed : Visibility.Visible;
-        EmptyHint.Text = pinnedOnly ? "No pinned colors yet." : "Pick a color to start your history.";
+        EmptyHint.Text = "Pick a color to start your history.";
         ClearButton.IsEnabled = history.Entries.Count > 0;
         if (focusedRow is not null)
         {
-            (pinnedOnly ? PinnedFilter : AllFilter).Focus();
+            RestoreRowFocus(focusedRow.Hex, focusedButton!.Name);
         }
-    }
-
-    private void ChangeFilter(object sender, RoutedEventArgs e)
-    {
-        if (!IsInitialized)
-        {
-            return;
-        }
-
-        ListScroll.ScrollToTop();
-        RefreshHistory();
     }
 
     private void CopyColor(object sender, RoutedEventArgs e)
@@ -70,9 +60,8 @@ internal partial class ColorHistoryWindow : Window
 
     private void OpenDetails(object sender, RoutedEventArgs e)
     {
-        if (sender is WpfButton { DataContext: ColorRow row } button)
+        if (sender is WpfButton { DataContext: ColorRow row })
         {
-            detailsButton = button;
             SelectDetails(row.Hex);
             showDetails(row.Hex);
         }
@@ -80,9 +69,13 @@ internal partial class ColorHistoryWindow : Window
 
     internal void RestoreDetailsFocus()
     {
-        WpfButton? button = detailsButton;
-        detailsButton = null;
+        string? hex = detailHex;
         SelectDetails(null);
+        RestoreRowFocus(hex, "DetailsButton", activate: true);
+    }
+
+    private void RestoreRowFocus(string? hex, string name, bool activate = false)
+    {
         Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(() =>
         {
             if (!IsVisible)
@@ -90,15 +83,23 @@ internal partial class ColorHistoryWindow : Window
                 return;
             }
 
-            System.Windows.IInputElement target = button is { IsLoaded: true, IsVisible: true }
-                ? button
-                : PinnedFilter.IsChecked == true ? PinnedFilter : AllFilter;
+            System.Windows.IInputElement target = FindRowButton(PinnedRows, hex, name)
+                ?? (System.Windows.IInputElement?)FindRowButton(RecentRows, hex, name)
+                ?? ListScroll;
             FocusManager.SetFocusedElement(this, target);
-            if (IsActive || Activate())
+            if (IsActive || (activate && Activate()))
             {
                 Keyboard.Focus(target);
             }
         }));
+    }
+
+    private static WpfButton? FindRowButton(WpfItemsControl section, string? hex, string name)
+    {
+        var row = section.Items.Cast<ColorRow>().FirstOrDefault(item => item.Hex == hex);
+        return row is not null && section.ItemContainerGenerator.ContainerFromItem(row) is WpfContentPresenter presenter
+            ? section.ItemTemplate.FindName(name, presenter) as WpfButton
+            : null;
     }
 
     private void SelectDetails(string? hex)
@@ -131,7 +132,7 @@ internal partial class ColorHistoryWindow : Window
 
         bool saved = history.Clear();
         RefreshHistory();
-        (PinnedFilter.IsChecked == true ? PinnedFilter : AllFilter).Focus();
+        ListScroll.Focus();
         feedback.Show(saved ? "Recent colors cleared." : "Recent colors cleared for this session only.", saved);
     }
 

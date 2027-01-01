@@ -14,35 +14,6 @@
             <ResourceDictionary Source="ColorActionStyles.xaml" />
         </ResourceDictionary.MergedDictionaries>
 
-        <Style x:Key="FilterStyle" TargetType="RadioButton">
-            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-            <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="RadioButton">
-                        <Border x:Name="Chrome" Background="{TemplateBinding Background}"
-                                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                                CornerRadius="5" Padding="13,6">
-                            <ContentPresenter HorizontalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource AccentBrush}" />
-                                <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}" />
-                            </Trigger>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource TextBrush}" />
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource TextBrush}" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
         <DataTemplate x:Key="ColorRow">
             <Border CornerRadius="7" Padding="7" Margin="0,0,0,5" BorderThickness="1">
                 <Border.Style>
@@ -69,13 +40,23 @@
                             BorderThickness="1" Margin="0,0,9,0" />
                     <TextBlock Grid.Column="1" Text="{Binding Hex}" VerticalAlignment="Center"
                                FontFamily="Consolas" FontWeight="SemiBold" />
-                    <Button Grid.Column="2" Content="{Binding PinLabel}" Click="TogglePin"
-                            AutomationProperties.Name="{Binding PinAccessibleName}"
-                            Style="{StaticResource ActionStyle}" Margin="4,0" />
-                    <Button Grid.Column="3" Content="{StaticResource CopyGlyph}" Click="CopyColor"
+                    <Button x:Name="PinButton" Grid.Column="2" Click="TogglePin"
+                            AutomationProperties.Name="{Binding PinAccessibleName}" ToolTip="{Binding PinLabel}" Margin="4,0">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource IconActionStyle}">
+                                <Setter Property="Content" Value="{StaticResource PinGlyph}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding Pinned}" Value="True">
+                                        <Setter Property="Content" Value="{StaticResource PinnedGlyph}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button x:Name="CopyButton" Grid.Column="3" Content="{StaticResource CopyGlyph}" Click="CopyColor"
                             AutomationProperties.Name="{Binding CopyAccessibleName}"
                             Style="{StaticResource IconActionStyle}" ToolTip="Copy HEX" Margin="4,0" />
-                    <Button Grid.Column="4" Content="{StaticResource DetailsGlyph}" Click="OpenDetails"
+                    <Button x:Name="DetailsButton" Grid.Column="4" Content="{StaticResource DetailsGlyph}" Click="OpenDetails"
                             AutomationProperties.Name="{Binding DetailsAccessibleName}"
                             Style="{StaticResource IconActionStyle}" ToolTip="Color details" />
                 </Grid>
@@ -86,17 +67,10 @@
 
     <Grid Margin="16">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-            <RadioButton x:Name="AllFilter" Content="All" GroupName="HistoryFilter" IsChecked="True"
-                         Checked="ChangeFilter" Style="{StaticResource FilterStyle}" Margin="0,0,6,0" />
-            <RadioButton x:Name="PinnedFilter" Content="Pinned" GroupName="HistoryFilter"
-                         Checked="ChangeFilter" Style="{StaticResource FilterStyle}" />
-        </StackPanel>
-        <ScrollViewer x:Name="ListScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer x:Name="ListScroll" Focusable="True" VerticalScrollBarVisibility="Auto">
             <ScrollViewer.Resources>
                 <Style x:Key="HistoryScrollPage" TargetType="RepeatButton">
                     <Setter Property="Focusable" Value="False" />
@@ -184,7 +158,7 @@
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>
-        <Grid Grid.Row="2" Margin="0,12,0,0">
+        <Grid Grid.Row="1" Margin="0,12,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
