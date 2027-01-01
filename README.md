@@ -1,38 +1,50 @@
 # Color Picker
 
-A system tray color picker for Windows 11 x64. It samples screen colors, copies HEX values to the clipboard, and shows saved colors in HEX, RGB, and HSL. Built with C#, .NET 10, and WPF.
+Pick a pixel from your Windows desktop, inspect it with a centered magnifier, and copy its color in HEX, RGB, or HSL.
 
-## Usage
+**Windows 11 x64** · [Download from GitHub Releases](https://github.com/Ohualtex/ColorPicker/releases) · [View controls](#controls)
 
-1. Run `ColorPicker.exe`. The application stays in the system tray.
-2. Press `Ctrl+Shift+C` or left-click the tray icon and choose **Pick color** to start picking.
-3. Move the crosshair over a color to preview its value. Scroll up to open the live, centered magnifier. Scroll to resize the circle, or hold `Shift` while scrolling to resize the highlighted pixel. Scroll down once more at the smallest circle size to close the magnifier. Hold `Shift` while moving the mouse for finer pointer control.
-4. Left-click to copy the color in your selected format, or press `Esc` to cancel. The default format is HEX.
-5. Choose **Exit** from the tray menu to close the application.
+![The same lavender pixel sampled at the edge of two colors, shown with the magnifier off and on](docs/images/color-picking.png)
 
-If the keyboard shortcut is unavailable, use the tray menu to start picking or choose another shortcut in **Settings**.
+## Quick start
 
-### Settings
+1. Download the Windows x64 ZIP from [Releases](https://github.com/Ohualtex/ColorPicker/releases) and extract `ColorPicker.exe`.
+2. Run it, then press `Ctrl+Shift+C` or open the system tray menu and choose **Pick color**.
+3. Point at a color and left-click to copy it, or press `Esc` to cancel. The default copy format is HEX.
 
-Choose **Settings** from the tray menu. Set the quick copy format, change the global picking shortcut, or choose whether to remember the magnifier settings after a successful pick. You can also enable copy notifications or start Color Picker in the system tray when you sign in to Windows. The magnifier remembers its last levels until you exit the app.
+The ZIP contains a self-contained executable with the .NET runtime included.
 
-### Color History
+## Controls
 
-Choose **History** from the tray menu. Pinned colors appear above recent colors. Use the copy icon to copy a row's HEX value. Click the outlined pin to pin a color, or click the filled pin to unpin it.
+| Control | Action |
+| --- | --- |
+| `Ctrl+Shift+C` | Start picking. Change this global shortcut in **Settings**. |
+| Left click | Copy the selected color and add it to History. |
+| `Esc` | Cancel picking. |
+| Scroll up | Open the magnifier or enlarge its circle without resizing the center pixel. |
+| Scroll down | Shrink the circle. Scroll down again at its smallest size to close it. |
+| `Shift` + scroll | Resize the magnified pixels and their center marker. |
+| `Shift` + pointer movement | Move the crosshair more slowly for precise selection. |
 
-The recent list holds up to 20 distinct colors. Both lists are saved locally across sessions. **Clear history** removes recent colors and keeps pinned colors.
+## Color History and Details
 
-### Color Details
+![Pinned and recent colors in the Color History window beside the Color Details window with HEX, RGB, and HSL](docs/images/color-history-and-details.png)
 
-Click the information icon next to a recent or pinned color to open **Color Details**. The window shows a swatch, its HEX value, and CSS `rgb()` and `hsl()` values. Each format has its own copy icon. Open another color's details to update the same window, or press `Esc` to close it.
+Open **History** from the tray menu to see pinned colors above the 20 most recent distinct colors. Use a row’s pin icon to pin or unpin it, its copy icon to copy HEX, and its information icon to open **Color Details**. **Clear history** removes recent colors and keeps pinned colors.
 
-## Status and limitations
+**Color Details** shows a swatch and separate copy actions for HEX, CSS `rgb()`, and CSS `hsl()`. Opening details for another color updates the same window.
 
-The application targets standard SDR desktop content. Compatibility with HDR, protected content, and full-screen games is unverified.
+## Settings
 
-Custom output formats are planned.
+![Color Picker Settings with copy format, magnifier memory, picking shortcut, copy notification, and Windows startup options](docs/images/settings.png)
 
-## Build
+Open **Settings** from the tray menu to choose the quick-copy format, change the global shortcut, turn on copy notifications, or start Color Picker when you sign in to Windows. You can also choose whether the magnifier reuses its levels from the last successful pick until you exit the app.
+
+## Compatibility
+
+Color Picker targets standard SDR desktop content. Compatibility with HDR, protected content, and full-screen games is unverified.
+
+## Build from source
 
 Requires Windows and the .NET 10 SDK.
 
@@ -40,7 +52,7 @@ Requires Windows and the .NET 10 SDK.
 dotnet build -c Release
 ```
 
-To publish a self-contained Windows x64 executable with the .NET runtime included:
+To publish a self-contained Windows x64 executable:
 
 ```powershell
 dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o dist/win-x64
