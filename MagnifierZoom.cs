@@ -6,6 +6,7 @@ internal sealed class MagnifierZoom
     internal const int MaximumCircleLevel = 4;
     private int circleRemainder;
     private int pixelRemainder;
+    private (int Circle, int Pixel) lastCopied = (-1, 0);
 
     internal int Level { get; private set; } = -1;
     internal int PixelLevel { get; private set; }
@@ -50,10 +51,16 @@ internal sealed class MagnifierZoom
         return next;
     }
 
-    internal void Reset()
+    internal void RememberCopiedLevels() => lastCopied = (Level, PixelLevel);
+
+    internal void RestoreCopiedLevels() => SetLevels(lastCopied.Circle, lastCopied.Pixel);
+
+    internal void Reset() => SetLevels(-1, 0);
+
+    private void SetLevels(int circle, int pixel)
     {
-        Level = -1;
-        PixelLevel = 0;
+        Level = circle;
+        PixelLevel = pixel;
         circleRemainder = 0;
         pixelRemainder = 0;
     }

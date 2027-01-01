@@ -136,7 +136,7 @@ internal sealed class PickerApplication : ApplicationContext
         }
 
         active = true;
-        magnifier.Reset();
+        magnifier.RestoreCopiedLevels();
         precisionMotion = default;
         displayedSample = null;
         reportedMagnifierUnavailable = false;
@@ -305,6 +305,7 @@ internal sealed class PickerApplication : ApplicationContext
         string hex = PixelSampler.Hex(rgb);
         if (CopyToClipboard(hex))
         {
+            magnifier.RememberCopiedLevels();
             history.Remember(hex);
             historyWindow?.RefreshHistory();
 #if WPF_INTERFACE
