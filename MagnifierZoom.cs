@@ -55,6 +55,8 @@ internal sealed class MagnifierZoom
 
     internal void RestoreCopiedLevels() => SetLevels(lastCopied.Circle, lastCopied.Pixel);
 
+    internal void ForgetCopiedLevels() => lastCopied = (-1, 0);
+
     internal void Reset() => SetLevels(-1, 0);
 
     private void SetLevels(int circle, int pixel)

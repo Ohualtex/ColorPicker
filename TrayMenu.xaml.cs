@@ -11,6 +11,7 @@ internal partial class TrayMenu : Window, IDisposable
 {
     private readonly Action pick;
     private readonly Action history;
+    private readonly Action settings;
     private readonly Action exit;
     private readonly NativeMethods.MouseHook outsideClick;
     private DispatcherOperation? pendingOpen;
@@ -19,10 +20,11 @@ internal partial class TrayMenu : Window, IDisposable
     private nint outsideClickHook;
     private bool disposed;
 
-    internal TrayMenu(Action pick, Action history, Action exit)
+    internal TrayMenu(Action pick, Action history, Action settings, Action exit)
     {
         this.pick = pick;
         this.history = history;
+        this.settings = settings;
         this.exit = exit;
         outsideClick = HandleOutsideClick;
         InitializeComponent();
@@ -47,10 +49,10 @@ internal partial class TrayMenu : Window, IDisposable
         };
     }
 
-    internal void ShowPickShortcut(string shortcut)
+    internal void ShowPickShortcut(string? shortcut)
     {
         PickShortcut.Text = shortcut;
-        PickShortcut.Visibility = Visibility.Visible;
+        PickShortcut.Visibility = shortcut is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     internal void OpenFromTray(System.Drawing.Point anchor)
@@ -154,6 +156,7 @@ internal partial class TrayMenu : Window, IDisposable
 
     private void PickColor(object sender, RoutedEventArgs e) => RunAfterClosing(pick);
     private void OpenHistory(object sender, RoutedEventArgs e) => RunAfterClosing(history);
+    private void OpenSettings(object sender, RoutedEventArgs e) => RunAfterClosing(settings);
     private void ExitApplication(object sender, RoutedEventArgs e) => RunAfterClosing(exit);
 
     private void RunAfterClosing(Action action)

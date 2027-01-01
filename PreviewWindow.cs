@@ -12,6 +12,8 @@ internal sealed class PreviewWindow : IDisposable
     private readonly OverlaySurface target = new(hideCursor: true);
     private readonly OverlaySurface label = new(hideCursor: false);
     private Color? sample;
+    private string? sampleText;
+    private CopyFormat previousFormat;
     private Color?[,]? pixels;
     private MagnifierLayout lens;
     private Rectangle targetShape;
@@ -43,10 +45,16 @@ internal sealed class PreviewWindow : IDisposable
         return label.HideIfOverlapping(sampleArea) || hidden;
     }
 
-    internal void UpdateAt(Point pointer, Color? color, Color?[,]? magnified, MagnifierLayout layout)
+    internal void UpdateAt(Point pointer, Color? color, Color?[,]? magnified, MagnifierLayout layout,
+        CopyFormat format = CopyFormat.Hex)
     {
         Rectangle screen = Screen.FromPoint(pointer).Bounds;
-        bool labelChanged = sample != color;
+        bool labelChanged = sample != color || previousFormat != format;
+        if (labelChanged)
+        {
+            sampleText = color is Color rgb ? new ColorFormats(PixelSampler.Hex(rgb)).Format(format) : null;
+            previousFormat = format;
+        }
         bool targetChanged = lens != layout || !SamePixels(pixels, magnified);
         sample = color;
         pixels = magnified;
@@ -80,7 +88,8 @@ internal sealed class PreviewWindow : IDisposable
         }
 
         int gap = label.Scale(12) + radius;
-        Size labelSize = new(label.Scale(108), label.Scale(32));
+        int labelWidth = format switch { CopyFormat.Rgb => 180, CopyFormat.Hsl => 236, _ => 108 };
+        Size labelSize = new(label.Scale(labelWidth), label.Scale(32));
         Rectangle labelBounds = PlaceLabel(pointer, gap, labelSize, screen);
         var labelShape = new Rectangle(Point.Empty, labelSize);
         label.Place(labelBounds, labelShape, labelShape, SurfaceShape.Label);
@@ -213,7 +222,7 @@ internal sealed class PreviewWindow : IDisposable
         }
 
         var textArea = Rectangle.FromLTRB(swatch.Right + label.Scale(7), 0, label.ClientSize.Width - label.Scale(5), label.ClientSize.Height);
-        TextRenderer.DrawText(graphics, sample is Color rgb ? PixelSampler.Hex(rgb) : "—", label.Font,
+        TextRenderer.DrawText(graphics, sampleText ?? "—", label.Font,
             textArea, TextColor, TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding | TextFormatFlags.SingleLine);
     }
 

@@ -87,6 +87,13 @@
                         <AccessText Text="_History" VerticalAlignment="Center" />
                     </DockPanel>
                 </Button>
+                <Button AutomationProperties.Name="Settings" Click="OpenSettings">
+                    <DockPanel>
+                        <Path DockPanel.Dock="Left" Margin="0,0,8,0" Style="{StaticResource TrayGlyph}"
+                              Data="M3,5 H21 M3,12 H21 M3,19 H21 M8,2 V8 M16,9 V15 M10,16 V22" />
+                        <AccessText Text="_Settings" VerticalAlignment="Center" />
+                    </DockPanel>
+                </Button>
                 <Separator Margin="8,5" Background="{DynamicResource TrayBorderBrush}" />
                 <Button AutomationProperties.Name="Exit" Click="ExitApplication">
                     <DockPanel>

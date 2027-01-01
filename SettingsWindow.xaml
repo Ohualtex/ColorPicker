@@ -1,0 +1,191 @@
+<Window x:Class="ColorPicker.SettingsWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Color Picker" Width="540" SizeToContent="Height" ResizeMode="CanMinimize"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource WindowBrush}"
+        Foreground="{DynamicResource TextBrush}" FontSize="14" PreviewKeyDown="CloseOnEscape">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="InterfacePalette.xaml" />
+                <ResourceDictionary Source="ColorActionStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="SettingRow" TargetType="DockPanel">
+                <Setter Property="Margin" Value="12,8" />
+                <Setter Property="MinHeight" Value="34" />
+            </Style>
+            <Style x:Key="SettingHint" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{DynamicResource MutedBrush}" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="Margin" Value="0,3,8,0" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+            </Style>
+            <Style x:Key="FormatSelector" TargetType="ComboBox">
+                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                <Setter Property="ItemContainerStyle">
+                    <Setter.Value>
+                        <Style TargetType="ComboBoxItem">
+                            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+                            <Setter Property="Template">
+                                <Setter.Value>
+                                    <ControlTemplate TargetType="ComboBoxItem">
+                                        <Border x:Name="Row" Background="Transparent" Padding="8,5">
+                                            <ContentPresenter />
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsHighlighted" Value="True">
+                                                <Setter TargetName="Row" Property="Background" Value="{DynamicResource SelectedRowBrush}" />
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </Setter.Value>
+                            </Setter>
+                        </Style>
+                    </Setter.Value>
+                </Setter>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ComboBox">
+                            <Grid>
+                                <ToggleButton Focusable="False" IsTabStop="False" ClickMode="Press"
+                                              Foreground="{TemplateBinding Foreground}"
+                                              IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                    <ToggleButton.Template>
+                                        <ControlTemplate TargetType="ToggleButton">
+                                            <Border Background="{DynamicResource WindowBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                                    BorderThickness="1" CornerRadius="5" Padding="8,5">
+                                                <DockPanel>
+                                                    <TextBlock DockPanel.Dock="Right" Text="⌄" Margin="8,0,0,0" />
+                                                    <ContentPresenter />
+                                                </DockPanel>
+                                            </Border>
+                                        </ControlTemplate>
+                                    </ToggleButton.Template>
+                                    <ContentPresenter Content="{TemplateBinding SelectionBoxItem}" />
+                                </ToggleButton>
+                                <Border x:Name="FocusOutline" BorderThickness="1" CornerRadius="5"
+                                        IsHitTestVisible="False" BorderBrush="Transparent" />
+                                <Popup x:Name="PART_Popup" Placement="Bottom" AllowsTransparency="True"
+                                       IsOpen="{TemplateBinding IsDropDownOpen}" Focusable="False">
+                                    <Border MinWidth="{TemplateBinding ActualWidth}" Background="{DynamicResource WindowBrush}"
+                                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="5">
+                                        <ItemsPresenter />
+                                    </Border>
+                                </Popup>
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                    <Setter TargetName="FocusOutline" Property="BorderBrush" Value="{DynamicResource TextBrush}" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="SettingSwitch" TargetType="CheckBox">
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="CheckBox">
+                            <Border x:Name="Track" Width="36" Height="21" CornerRadius="10" BorderThickness="1"
+                                    Background="{DynamicResource WindowBrush}" BorderBrush="{DynamicResource BorderBrush}">
+                                <Ellipse x:Name="Thumb" Width="12" Height="12" Margin="3,0"
+                                         HorizontalAlignment="Left" Fill="{DynamicResource TextBrush}" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Track" Property="Background" Value="{DynamicResource AccentBrush}" />
+                                    <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right" />
+                                    <Setter TargetName="Thumb" Property="Fill" Value="{DynamicResource AccentTextBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource TextBrush}" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter TargetName="Track" Property="Opacity" Value=".55" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </ResourceDictionary>
+    </Window.Resources>
+    <StackPanel Margin="20">
+        <TextBlock Text="Settings" FontSize="23" FontWeight="SemiBold" Margin="0,0,0,16" />
+        <TextBlock Text="Color picking" Foreground="{DynamicResource MutedBrush}" Margin="0,0,0,6" />
+        <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="8" BorderThickness="1"
+                BorderBrush="{DynamicResource BorderBrush}">
+            <StackPanel>
+                <DockPanel Style="{StaticResource SettingRow}">
+                    <ComboBox x:Name="Format" DockPanel.Dock="Right" Width="84" Margin="8,0,0,0" Style="{StaticResource FormatSelector}"
+                              AutomationProperties.Name="Copy format" VerticalAlignment="Center">
+                        <ComboBoxItem Content="HEX" />
+                        <ComboBoxItem Content="RGB" />
+                        <ComboBoxItem Content="HSL" />
+                    </ComboBox>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Copy format" FontWeight="SemiBold" />
+                        <TextBlock Text="Used when you pick a color on screen." Style="{StaticResource SettingHint}" />
+                    </StackPanel>
+                </DockPanel>
+                <Separator Background="{DynamicResource BorderBrush}" Margin="0" />
+                <DockPanel Style="{StaticResource SettingRow}">
+                    <CheckBox x:Name="RememberMagnifier" DockPanel.Dock="Right" Style="{StaticResource SettingSwitch}"
+                              AutomationProperties.Name="Remember magnifier settings" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Remember magnifier settings" FontWeight="SemiBold" />
+                        <TextBlock Text="Reuse the last copied color’s magnifier settings until you exit."
+                                   Style="{StaticResource SettingHint}" />
+                    </StackPanel>
+                </DockPanel>
+                <Separator Background="{DynamicResource BorderBrush}" Margin="0" />
+                <DockPanel Style="{StaticResource SettingRow}">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0,0,0">
+                        <Button x:Name="Shortcut" MinWidth="123" FontFamily="Consolas" Style="{StaticResource ActionStyle}"
+                                AutomationProperties.Name="Pick color shortcut" Click="BeginShortcut"
+                                PreviewKeyDown="ShortcutKeyDown" PreviewKeyUp="ShortcutKeyUp"
+                                LostKeyboardFocus="EndShortcutOnFocusLoss" />
+                        <Button Content="Reset" Margin="5,0,0,0" Style="{StaticResource ActionStyle}"
+                                AutomationProperties.Name="Reset pick color shortcut" Click="ResetShortcut" />
+                    </StackPanel>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Pick color shortcut" FontWeight="SemiBold" />
+                        <TextBlock Text="Opens the picker from any app." Style="{StaticResource SettingHint}" />
+                    </StackPanel>
+                </DockPanel>
+            </StackPanel>
+        </Border>
+        <TextBlock Text="General" Foreground="{DynamicResource MutedBrush}" Margin="0,16,0,6" />
+        <Border Background="{DynamicResource SurfaceBrush}" CornerRadius="8" BorderThickness="1"
+                BorderBrush="{DynamicResource BorderBrush}">
+            <StackPanel>
+                <DockPanel Style="{StaticResource SettingRow}">
+                    <CheckBox x:Name="CopyNotice" DockPanel.Dock="Right" Style="{StaticResource SettingSwitch}"
+                              AutomationProperties.Name="Show copy notification" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Show copy notification" FontWeight="SemiBold" />
+                        <TextBlock Text="Show a brief confirmation after a successful pick." Style="{StaticResource SettingHint}" />
+                    </StackPanel>
+                </DockPanel>
+                <Separator Background="{DynamicResource BorderBrush}" Margin="0" />
+                <DockPanel Style="{StaticResource SettingRow}">
+                    <CheckBox x:Name="Startup" DockPanel.Dock="Right" Style="{StaticResource SettingSwitch}"
+                              AutomationProperties.Name="Start with Windows" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="Start with Windows" FontWeight="SemiBold" />
+                        <TextBlock Text="Run in the system tray when you sign in." Style="{StaticResource SettingHint}" />
+                    </StackPanel>
+                </DockPanel>
+            </StackPanel>
+        </Border>
+        <DockPanel Margin="0,14,0,0">
+            <Button x:Name="ApplyButton" Content="Apply" DockPanel.Dock="Right" Style="{StaticResource ActionStyle}"
+                    MinWidth="72" Click="ApplyChanges" />
+            <TextBlock x:Name="Status" Style="{StaticResource SettingHint}" VerticalAlignment="Center"
+                       AutomationProperties.LiveSetting="Polite" />
+        </DockPanel>
+    </StackPanel>
+</Window>

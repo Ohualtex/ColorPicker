@@ -8,11 +8,14 @@ namespace ColorPicker;
 
 internal sealed class PickerApplication : ApplicationContext
 {
-    private const int StartHotkey = 1;
+    private const int FirstStartHotkey = 1;
+    private const int AlternateStartHotkey = 3;
     private const int CancelHotkey = 2;
     private const int PickMessage = 0x8001;
     private const int MagnifierMessage = 0x8002;
-    private const string PickShortcut = "Ctrl+Shift+C";
+    private static readonly string AppData = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ColorPicker");
+    private static readonly string SettingsPath = Path.Combine(AppData, "settings.json");
     private readonly PreviewWindow preview = new();
     private readonly MagnifierZoom magnifier = new();
     private readonly System.Windows.Forms.Timer updates = new() { Interval = 33 };
@@ -21,9 +24,9 @@ internal sealed class PickerApplication : ApplicationContext
 #if !WPF_INTERFACE
     private readonly ContextMenuStrip menu = new();
 #endif
-    private readonly ColorHistory history = new(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "ColorPicker", "history.json"));
+    private readonly ColorHistory history = new(Path.Combine(AppData, "history.json"));
+    private PickerSettings settings = PickerSettings.Load(SettingsPath);
+    private int registeredShortcut;
     private readonly NotifyIcon tray;
     private readonly Icon appIcon;
     private HistoryWindow? historyWindow;
@@ -31,6 +34,7 @@ internal sealed class PickerApplication : ApplicationContext
     private readonly BitmapFrame windowIcon;
     private ColorHistoryWindow? colorHistoryWindow;
     private ColorDetailsWindow? colorDetailsWindow;
+    private SettingsWindow? settingsWindow;
     private readonly TrayMenu trayMenu;
 #endif
     private nint hook;
@@ -62,7 +66,7 @@ internal sealed class PickerApplication : ApplicationContext
         {
             NativeMethods.DwmFlush();
             StartPicking();
-        }, ShowColorHistory, ExitThread) { Icon = windowIcon };
+        }, ShowColorHistory, ShowSettings, ExitThread) { Icon = windowIcon };
         System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(trayMenu);
 #else
         menu.Items.Add("Pick color", null, (_, _) => StartPicking());
@@ -93,18 +97,27 @@ internal sealed class PickerApplication : ApplicationContext
 #endif
         };
 
-        if (NativeMethods.RegisterHotKey(messages.Handle, StartHotkey,
-            NativeMethods.ModControl | NativeMethods.ModShift | NativeMethods.ModNoRepeat, (uint)Keys.C))
+        if (RegisterShortcut(FirstStartHotkey, settings.Shortcut))
         {
-            tray.Text = $"Color Picker ({PickShortcut})";
-#if WPF_INTERFACE
-            trayMenu.ShowPickShortcut(PickShortcut);
-#endif
+            registeredShortcut = FirstStartHotkey;
+            UpdateShortcutLabel();
         }
         else
         {
-            Notify("Ctrl+Shift+C is unavailable. Use Pick color from the system tray menu.");
+            Notify($"{settings.Shortcut} is unavailable. Use Pick color from the system tray menu.");
         }
+    }
+
+    private bool RegisterShortcut(int id, PickShortcut shortcut) =>
+        NativeMethods.RegisterHotKey(messages.Handle, id, shortcut.Modifiers | NativeMethods.ModNoRepeat, shortcut.Key);
+
+    private void UpdateShortcutLabel()
+    {
+        string? shortcut = registeredShortcut == 0 ? null : settings.Shortcut.ToString();
+        tray.Text = shortcut is null ? "Color Picker" : $"Color Picker ({shortcut})";
+#if WPF_INTERFACE
+        trayMenu.ShowPickShortcut(shortcut);
+#endif
     }
 
     private void StartPicking()
@@ -136,7 +149,14 @@ internal sealed class PickerApplication : ApplicationContext
         }
 
         active = true;
-        magnifier.RestoreCopiedLevels();
+        if (settings.RememberMagnifier)
+        {
+            magnifier.RestoreCopiedLevels();
+        }
+        else
+        {
+            magnifier.Reset();
+        }
         precisionMotion = default;
         displayedSample = null;
         reportedMagnifierUnavailable = false;
@@ -173,7 +193,7 @@ internal sealed class PickerApplication : ApplicationContext
         Color? color = pixels is null
             ? PixelSampler.Read(pointer)
             : pixels[size / 2, size / 2];
-        preview.UpdateAt(pointer, color, pixels, layout);
+        preview.UpdateAt(pointer, color, pixels, layout, settings.Format);
         displayedSample = color is Color rgb ? (pointer, rgb) : null;
     }
 
@@ -303,14 +323,23 @@ internal sealed class PickerApplication : ApplicationContext
         }
 
         string hex = PixelSampler.Hex(rgb);
-        if (CopyToClipboard(hex))
+        string value = new ColorFormats(hex).Format(settings.Format);
+        if (CopyToClipboard(value))
         {
-            magnifier.RememberCopiedLevels();
+            if (settings.RememberMagnifier)
+            {
+                magnifier.RememberCopiedLevels();
+            }
+
             history.Remember(hex);
             historyWindow?.RefreshHistory();
 #if WPF_INTERFACE
             colorHistoryWindow?.RefreshHistory();
 #endif
+            if (settings.NotifyAfterCopy)
+            {
+                tray.ShowBalloonTip(2000, "Color Picker", $"Copied {value}", ToolTipIcon.Info);
+            }
         }
         else
         {
@@ -387,6 +416,95 @@ internal sealed class PickerApplication : ApplicationContext
 
         window.Activate();
     }
+
+    private void ShowSettings()
+    {
+        if (settingsWindow is null)
+        {
+            bool readable = StartupPreference.TryRead(out string? startup);
+            var window = new SettingsWindow(settings, readable ? startup is not null : null, ApplySettings)
+            {
+                Icon = windowIcon,
+            };
+            System.Windows.Forms.Integration.ElementHost.EnableModelessKeyboardInterop(window);
+            window.Closed += (_, _) => settingsWindow = null;
+            settingsWindow = window;
+            window.Show();
+        }
+
+        settingsWindow?.Activate();
+    }
+
+    private string? ApplySettings(PickerSettings next, bool? startWithWindows)
+    {
+        int candidateId = 0;
+        try
+        {
+            if (next.Shortcut != settings.Shortcut)
+            {
+                int alternate = registeredShortcut == FirstStartHotkey ? AlternateStartHotkey : FirstStartHotkey;
+                if (!RegisterShortcut(alternate, next.Shortcut))
+                {
+                    return $"{next.Shortcut} is unavailable. The previous shortcut was kept.";
+                }
+
+                candidateId = alternate;
+            }
+
+            string? previousStartup = null;
+            bool startupChanged = false;
+            if (startWithWindows is bool enabled)
+            {
+                if (!StartupPreference.TryRead(out previousStartup))
+                {
+                    return "Could not read Windows startup settings.";
+                }
+
+                startupChanged = enabled != (previousStartup is not null);
+                if (startupChanged && !StartupPreference.TryWrite(enabled ? $"\"{Environment.ProcessPath}\"" : null))
+                {
+                    return "Could not change Windows startup settings.";
+                }
+            }
+
+            if (!next.TrySave(SettingsPath))
+            {
+                if (startupChanged && !StartupPreference.TryWrite(previousStartup))
+                {
+                    return "Could not save settings or restore the previous Windows startup setting.";
+                }
+
+                return "Could not save settings.";
+            }
+
+            settings = next;
+            if (!next.RememberMagnifier)
+            {
+                magnifier.ForgetCopiedLevels();
+            }
+
+            if (candidateId != 0)
+            {
+                if (registeredShortcut != 0)
+                {
+                    NativeMethods.UnregisterHotKey(messages.Handle, registeredShortcut);
+                }
+
+                registeredShortcut = candidateId;
+                candidateId = 0;
+                UpdateShortcutLabel();
+            }
+
+            return null;
+        }
+        finally
+        {
+            if (candidateId != 0)
+            {
+                NativeMethods.UnregisterHotKey(messages.Handle, candidateId);
+            }
+        }
+    }
 #endif
 
     private void StopPicking()
@@ -424,13 +542,17 @@ internal sealed class PickerApplication : ApplicationContext
         {
             StopPicking();
             RemoveHook();
-            NativeMethods.UnregisterHotKey(messages.Handle, StartHotkey);
+            if (registeredShortcut != 0)
+            {
+                NativeMethods.UnregisterHotKey(messages.Handle, registeredShortcut);
+            }
             messages.DestroyHandle();
             tray.Visible = false;
             tray.Dispose();
             historyWindow?.Dispose();
 #if WPF_INTERFACE
             trayMenu.Dispose();
+            settingsWindow?.Close();
             colorDetailsWindow?.Close();
             colorHistoryWindow?.Close();
 #endif
@@ -457,7 +579,8 @@ internal sealed class PickerApplication : ApplicationContext
 
         protected override void WndProc(ref Message message)
         {
-            if (message.Msg == NativeMethods.WmHotkey && message.WParam == StartHotkey)
+            if (message.Msg == NativeMethods.WmHotkey && owner.registeredShortcut != 0 &&
+                message.WParam == owner.registeredShortcut)
             {
                 owner.StartPicking();
                 return;

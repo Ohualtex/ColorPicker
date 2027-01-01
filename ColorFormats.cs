@@ -20,6 +20,13 @@ internal readonly record struct ColorFormats
 
     internal string Rgb => FormattableString.Invariant($"rgb({Red}, {Green}, {Blue})");
 
+    internal string Format(CopyFormat format) => format switch
+    {
+        CopyFormat.Rgb => Rgb,
+        CopyFormat.Hsl => Hsl,
+        _ => Hex,
+    };
+
     internal string Hsl
     {
         get
