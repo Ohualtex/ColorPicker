@@ -251,6 +251,12 @@ internal sealed class HistoryWindow : Form
 
     private int Scale(int value) => LogicalToDeviceUnits(value);
 
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        NativeMethods.ThemeTitleBar(Handle);
+    }
+
     protected override void OnDpiChanged(DpiChangedEventArgs e)
     {
         base.OnDpiChanged(e);

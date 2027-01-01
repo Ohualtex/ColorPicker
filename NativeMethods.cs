@@ -93,4 +93,22 @@ internal static partial class NativeMethods
 
     [LibraryImport("dwmapi.dll")]
     internal static partial int DwmFlush();
+
+    [LibraryImport("dwmapi.dll")]
+    private static partial int DwmSetWindowAttribute(nint window, int attribute, in int value, int size);
+
+    internal static void ThemeTitleBar(nint window)
+    {
+        if (SystemInformation.HighContrast)
+        {
+            return;
+        }
+
+        const int captionColor = 35;
+        const int textColor = 36;
+        int background = ColorTranslator.ToWin32(Color.FromArgb(32, 33, 39));
+        int foreground = ColorTranslator.ToWin32(Color.FromArgb(250, 250, 250));
+        DwmSetWindowAttribute(window, captionColor, in background, sizeof(int));
+        DwmSetWindowAttribute(window, textColor, in foreground, sizeof(int));
+    }
 }

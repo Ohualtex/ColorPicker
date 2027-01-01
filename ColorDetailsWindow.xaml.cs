@@ -18,6 +18,7 @@ internal partial class ColorDetailsWindow : Window
         this.copy = copy;
         InitializeComponent();
         InterfacePalette.ApplyHighContrast(Resources);
+        InterfacePalette.ThemeTitleBar(this);
         feedback = new ColorActionFeedback(Status);
         ContentRendered += (_, _) => PlaceBesideOwner();
         Closed += (_, _) => feedback.Clear();

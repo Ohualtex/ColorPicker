@@ -24,6 +24,7 @@ internal partial class ColorHistoryWindow : Window
         this.showDetails = showDetails;
         InitializeComponent();
         InterfacePalette.ApplyHighContrast(Resources);
+        InterfacePalette.ThemeTitleBar(this);
         feedback = new ColorActionFeedback(Status);
         Closed += (_, _) => feedback.Clear();
         RefreshHistory();

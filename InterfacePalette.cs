@@ -4,6 +4,10 @@ namespace ColorPicker;
 
 internal static class InterfacePalette
 {
+    internal static void ThemeTitleBar(Window window) =>
+        window.SourceInitialized += (_, _) =>
+            NativeMethods.ThemeTitleBar(new System.Windows.Interop.WindowInteropHelper(window).Handle);
+
     internal static void ApplyHighContrast(ResourceDictionary resources)
     {
         if (!SystemParameters.HighContrast)
