@@ -39,6 +39,8 @@ internal sealed class PickerApplication : ApplicationContext
     private bool pickPosted;
     private (Point Position, Color Color)? displayedSample;
     private bool reportedMagnifierUnavailable;
+    private PrecisionMotion precisionMotion;
+    private bool settingCursor;
 
     internal PickerApplication()
     {
@@ -135,6 +137,7 @@ internal sealed class PickerApplication : ApplicationContext
 
         active = true;
         magnifier.Reset();
+        precisionMotion = default;
         displayedSample = null;
         reportedMagnifierUnavailable = false;
         updates.Start();
@@ -149,12 +152,17 @@ internal sealed class PickerApplication : ApplicationContext
         }
 
         Point pointer = Cursor.Position;
+        if (!ShiftIsDown())
+        {
+            precisionMotion = default;
+        }
         if (magnifier.Level >= 0 && !preview.SupportsCenteredOverlay)
         {
             magnifier.Reset();
         }
 
-        int size = magnifier.SampleSize;
+        MagnifierLayout layout = magnifier.Level >= 0 ? preview.CalculateLens(magnifier) : default;
+        int size = magnifier.Level >= 0 ? layout.SampleSize : 1;
         Rectangle sampleArea = PixelSampler.MagnifierBounds(pointer, size);
         if (preview.HideUnexcludedSurfaces(sampleArea))
         {
@@ -165,7 +173,7 @@ internal sealed class PickerApplication : ApplicationContext
         Color? color = pixels is null
             ? PixelSampler.Read(pointer)
             : pixels[size / 2, size / 2];
-        preview.UpdateAt(pointer, color, pixels, magnifier.Level);
+        preview.UpdateAt(pointer, color, pixels, layout);
         displayedSample = color is Color rgb ? (pointer, rgb) : null;
     }
 
@@ -173,11 +181,16 @@ internal sealed class PickerApplication : ApplicationContext
     {
         if (code >= 0)
         {
+            if (message == NativeMethods.WmMouseMove && active && !settingCursor && HandlePrecisionMove(data))
+            {
+                return 1;
+            }
+
             if (message == NativeMethods.WmMouseWheel && active)
             {
                 var mouse = Marshal.PtrToStructure<NativeMethods.MouseHookData>(data);
                 int delta = unchecked((short)(mouse.MouseData >> 16));
-                if (delta != 0 && NativeMethods.PostMessage(messages.Handle, MagnifierMessage, delta, 0))
+                if (delta != 0 && NativeMethods.PostMessage(messages.Handle, MagnifierMessage, delta, ShiftIsDown() ? 1 : 0))
                 {
                     return 1;
                 }
@@ -205,9 +218,50 @@ internal sealed class PickerApplication : ApplicationContext
         return NativeMethods.CallNextHookEx(hook, code, message, data);
     }
 
-    private void ScrollMagnifier(int delta)
+    private static bool ShiftIsDown() => NativeMethods.GetAsyncKeyState((int)Keys.ShiftKey) < 0;
+
+    private bool HandlePrecisionMove(nint data)
     {
-        if (!active || pickPosted || !magnifier.Scroll(delta))
+        if (!ShiftIsDown())
+        {
+            precisionMotion = default;
+            return false;
+        }
+
+        var mouse = Marshal.PtrToStructure<NativeMethods.MouseHookData>(data);
+        Point current = Cursor.Position;
+        Point proposed = new(mouse.X, mouse.Y);
+        if (proposed == current)
+        {
+            return false;
+        }
+
+        Point next = precisionMotion.Move(current, proposed);
+        if (next == current)
+        {
+            return true;
+        }
+
+        if (next == proposed || !Screen.FromPoint(next).Bounds.Contains(next))
+        {
+            precisionMotion = default;
+            return false;
+        }
+
+        settingCursor = true;
+        try
+        {
+            return NativeMethods.SetCursorPos(next.X, next.Y);
+        }
+        finally
+        {
+            settingCursor = false;
+        }
+    }
+
+    private void ScrollMagnifier(int delta, bool resizePixel)
+    {
+        if (!active || pickPosted || !magnifier.Scroll(delta, resizePixel))
         {
             return;
         }
@@ -422,7 +476,7 @@ internal sealed class PickerApplication : ApplicationContext
 
             if (message.Msg == MagnifierMessage)
             {
-                owner.ScrollMagnifier((int)message.WParam);
+                owner.ScrollMagnifier((int)message.WParam, message.LParam != 0);
                 return;
             }
 

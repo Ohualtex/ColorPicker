@@ -5,6 +5,7 @@ namespace ColorPicker;
 internal static partial class NativeMethods
 {
     internal const int WmHotkey = 0x0312;
+    internal const int WmMouseMove = 0x0200;
     internal const int WmLeftDown = 0x0201;
     internal const int WmLeftUp = 0x0202;
     internal const int WmRightDown = 0x0204;
@@ -71,6 +72,13 @@ internal static partial class NativeMethods
 
     [LibraryImport("user32.dll")]
     internal static partial nint SetCursor(nint cursor);
+
+    [LibraryImport("user32.dll")]
+    internal static partial short GetAsyncKeyState(int key);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool SetCursorPos(int x, int y);
 
     [LibraryImport("gdi32.dll")]
     internal static partial uint GetPixel(nint dc, int x, int y);

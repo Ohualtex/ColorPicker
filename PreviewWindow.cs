@@ -13,6 +13,7 @@ internal sealed class PreviewWindow : IDisposable
     private readonly OverlaySurface label = new(hideCursor: false);
     private Color? sample;
     private Color?[,]? pixels;
+    private MagnifierLayout lens;
 
     internal PreviewWindow()
     {
@@ -22,23 +23,32 @@ internal sealed class PreviewWindow : IDisposable
 
     internal bool SupportsCenteredOverlay => target.CaptureExcluded;
 
+    internal MagnifierLayout CalculateLens(MagnifierZoom zoom)
+    {
+        int baseDiameter = target.Scale(110) | 1;
+        int baseCell = (baseDiameter + 5) / 11;
+        return new MagnifierLayout(target.Scale(110 + zoom.Level * 18) | 1,
+            baseCell + target.Scale(zoom.PixelLevel * 3));
+    }
+
     internal bool HideUnexcludedSurfaces(Rectangle sampleArea)
     {
         bool hidden = target.HideIfOverlapping(sampleArea);
         return label.HideIfOverlapping(sampleArea) || hidden;
     }
 
-    internal void UpdateAt(Point pointer, Color? color, Color?[,]? magnified, int level)
+    internal void UpdateAt(Point pointer, Color? color, Color?[,]? magnified, MagnifierLayout layout)
     {
         Rectangle screen = Screen.FromPoint(pointer).Bounds;
         bool labelChanged = sample != color;
         sample = color;
         pixels = magnified;
+        lens = layout;
 
         int radius = 0;
         if (SupportsCenteredOverlay)
         {
-            int diameter = target.Scale(pixels is null ? 17 : 110 + 2 * level) | 1;
+            int diameter = pixels is null ? target.Scale(17) | 1 : lens.Diameter;
             radius = diameter / 2;
             Rectangle targetBounds = new(pointer.X - radius, pointer.Y - radius, diameter, diameter);
             Rectangle visible = Rectangle.Intersect(screen, targetBounds);
@@ -120,25 +130,19 @@ internal sealed class PreviewWindow : IDisposable
         using var brush = new SolidBrush(Color.Black);
         for (int y = 0; y < count; y++)
         {
-            int top = y * size / count;
-            int bottom = (y + 1) * size / count;
             for (int x = 0; x < count; x++)
             {
                 if (grid[x, y] is Color pixel)
                 {
-                    int left = x * size / count;
-                    int right = (x + 1) * size / count;
                     brush.Color = pixel;
-                    graphics.FillRectangle(brush, left, top, right - left, bottom - top);
+                    graphics.FillRectangle(brush, lens.CellBounds(x, y));
                 }
             }
         }
 
-        int edge = Math.Min(target.Scale(24), (size / count) | 1);
-        var center = new Rectangle(middle - edge / 2, middle - edge / 2, edge - 1, edge - 1);
-        graphics.DrawRectangle(Pens.Black, center);
-        center.Inflate(-1, -1);
-        graphics.DrawRectangle(Pens.White, center);
+        Rectangle center = lens.CellBounds(count / 2, count / 2);
+        graphics.DrawRectangle(Pens.Black, center.X - 1, center.Y - 1, center.Width + 1, center.Height + 1);
+        graphics.DrawRectangle(Pens.White, center.X, center.Y, center.Width - 1, center.Height - 1);
         graphics.SmoothingMode = SmoothingMode.AntiAlias;
         graphics.DrawEllipse(Pens.White, 1, 1, size - 3, size - 3);
     }

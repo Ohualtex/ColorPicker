@@ -3,32 +3,58 @@ namespace ColorPicker;
 internal sealed class MagnifierZoom
 {
     private const int WheelStep = 120;
-    private static readonly int[] SampleSizes = [11, 9, 7, 5, 3];
-    private int remainder;
+    private int circleRemainder;
+    private int pixelRemainder;
 
     internal int Level { get; private set; } = -1;
-    internal int SampleSize => Level < 0 ? 1 : SampleSizes[Level];
+    internal int PixelLevel { get; private set; }
 
-    internal bool Scroll(int delta)
+    internal bool Scroll(int delta, bool resizePixel)
     {
-        remainder += delta;
-        int steps = remainder / WheelStep;
-        remainder %= WheelStep;
+        if (resizePixel)
+        {
+            if (Level < 0)
+            {
+                return false;
+            }
 
-        int next = Math.Clamp(Level + steps, -1, SampleSizes.Length - 1);
-        if ((next < 0 && remainder < 0) || (next == SampleSizes.Length - 1 && remainder > 0))
+            int nextPixel = Step(PixelLevel, delta, 0, ref pixelRemainder);
+            bool pixelChanged = nextPixel != PixelLevel;
+            PixelLevel = nextPixel;
+            return pixelChanged;
+        }
+
+        int next = Step(Level, delta, -1, ref circleRemainder);
+        bool changed = next != Level;
+        Level = next;
+        if (Level < 0)
+        {
+            PixelLevel = 0;
+            pixelRemainder = 0;
+        }
+
+        return changed;
+    }
+
+    private static int Step(int level, int delta, int minimum, ref int remainder)
+    {
+        const int maximum = 4;
+        remainder += delta;
+        int next = Math.Clamp(level + remainder / WheelStep, minimum, maximum);
+        remainder %= WheelStep;
+        if ((next == minimum && remainder < 0) || (next == maximum && remainder > 0))
         {
             remainder = 0;
         }
 
-        bool changed = next != Level;
-        Level = next;
-        return changed;
+        return next;
     }
 
     internal void Reset()
     {
         Level = -1;
-        remainder = 0;
+        PixelLevel = 0;
+        circleRemainder = 0;
+        pixelRemainder = 0;
     }
 }
