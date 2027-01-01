@@ -14,7 +14,7 @@ If the keyboard shortcut is unavailable, use the tray menu to start picking.
 
 ### Color History
 
-Choose **History** from the tray menu. Use **All** for pinned and recent colors, or **Pinned** to see only pinned colors. Use the copy icon on a row to copy its HEX value, or choose **Pin** or **Unpin** to manage your pinned colors.
+Choose **History** from the tray menu. Pinned colors appear above recent colors. Use the copy icon to copy a row's HEX value. Click the outlined pin to pin a color, or click the filled pin to unpin it.
 
 The recent list holds up to 20 distinct colors. Both lists are saved locally across sessions. **Clear history** removes recent colors and keeps pinned colors.
 
