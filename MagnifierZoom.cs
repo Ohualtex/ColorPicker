@@ -3,6 +3,7 @@ namespace ColorPicker;
 internal sealed class MagnifierZoom
 {
     private const int WheelStep = 120;
+    internal const int MaximumCircleLevel = 4;
     private int circleRemainder;
     private int pixelRemainder;
 
@@ -18,13 +19,13 @@ internal sealed class MagnifierZoom
                 return false;
             }
 
-            int nextPixel = Step(PixelLevel, delta, 0, ref pixelRemainder);
+            int nextPixel = Step(PixelLevel, delta, 0, 4, ref pixelRemainder);
             bool pixelChanged = nextPixel != PixelLevel;
             PixelLevel = nextPixel;
             return pixelChanged;
         }
 
-        int next = Step(Level, delta, -1, ref circleRemainder);
+        int next = Step(Level, delta, -1, MaximumCircleLevel, ref circleRemainder);
         bool changed = next != Level;
         Level = next;
         if (Level < 0)
@@ -36,9 +37,8 @@ internal sealed class MagnifierZoom
         return changed;
     }
 
-    private static int Step(int level, int delta, int minimum, ref int remainder)
+    private static int Step(int level, int delta, int minimum, int maximum, ref int remainder)
     {
-        const int maximum = 4;
         remainder += delta;
         int next = Math.Clamp(level + remainder / WheelStep, minimum, maximum);
         remainder %= WheelStep;

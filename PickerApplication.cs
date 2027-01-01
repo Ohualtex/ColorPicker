@@ -276,7 +276,7 @@ internal sealed class PickerApplication : ApplicationContext
             }
         }
 
-        UpdatePreview();
+        // The next preview tick uses the final wheel state for that frame.
     }
 
     private void FinishPick(Point point)

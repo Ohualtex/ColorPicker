@@ -19,6 +19,7 @@ internal static partial class NativeMethods
     internal const uint InvalidPixel = 0xFFFFFFFF;
     internal const uint ExcludeFromCapture = 0x11;
     internal const uint WindowMoveOnly = 0x0015; // SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE
+    internal const uint WindowResizeWithoutRedraw = 0x001C; // SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW
 
     [UnmanagedFunctionPointer(CallingConvention.Winapi)]
     internal delegate nint MouseHook(int code, nint message, nint data);
@@ -59,6 +60,13 @@ internal static partial class NativeMethods
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool SetWindowPos(nint window, nint insertAfter, int x, int y, int width, int height, uint flags);
+
+    [LibraryImport("user32.dll")]
+    internal static partial int SetWindowRgn(nint window, nint region, [MarshalAs(UnmanagedType.Bool)] bool redraw);
+
+    [LibraryImport("gdi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool DeleteObject(nint handle);
 
     [LibraryImport("user32.dll")]
     internal static partial nint GetDC(nint window);

@@ -14,6 +14,7 @@ internal sealed class PreviewWindow : IDisposable
     private Color? sample;
     private Color?[,]? pixels;
     private MagnifierLayout lens;
+    private Rectangle targetShape;
 
     internal PreviewWindow()
     {
@@ -25,11 +26,16 @@ internal sealed class PreviewWindow : IDisposable
 
     internal MagnifierLayout CalculateLens(MagnifierZoom zoom)
     {
-        int baseDiameter = target.Scale(110) | 1;
+        int baseDiameter = CircleDiameter(0);
         int baseCell = (baseDiameter + 5) / 11;
-        return new MagnifierLayout(target.Scale(110 + zoom.Level * 18) | 1,
+        return new MagnifierLayout(CircleDiameter(zoom.Level),
             baseCell + target.Scale(zoom.PixelLevel * 3));
     }
+
+    private int CircleDiameter(int level) => target.Scale(110 + level * 18) | 1;
+
+    private static Rectangle CenteredSquare(Point center, int diameter) =>
+        new(center.X - diameter / 2, center.Y - diameter / 2, diameter, diameter);
 
     internal bool HideUnexcludedSurfaces(Rectangle sampleArea)
     {
@@ -41,6 +47,7 @@ internal sealed class PreviewWindow : IDisposable
     {
         Rectangle screen = Screen.FromPoint(pointer).Bounds;
         bool labelChanged = sample != color;
+        bool targetChanged = lens != layout || !SamePixels(pixels, magnified);
         sample = color;
         pixels = magnified;
         lens = layout;
@@ -50,11 +57,22 @@ internal sealed class PreviewWindow : IDisposable
         {
             int diameter = pixels is null ? target.Scale(17) | 1 : lens.Diameter;
             radius = diameter / 2;
-            Rectangle targetBounds = new(pointer.X - radius, pointer.Y - radius, diameter, diameter);
+            // Keep the native origin and size stable throughout the wheel steps.
+            int canvas = CircleDiameter(MagnifierZoom.MaximumCircleLevel);
+            Rectangle targetBounds = CenteredSquare(pointer, canvas);
+            targetShape = CenteredSquare(new Point(canvas / 2, canvas / 2), diameter);
             Rectangle visible = Rectangle.Intersect(screen, targetBounds);
             visible.Offset(-targetBounds.X, -targetBounds.Y);
-            target.Place(targetBounds, visible, pixels is null ? SurfaceShape.Cross : SurfaceShape.Circle);
-            target.Invalidate();
+            bool geometryChanged = target.Place(targetBounds, targetShape, visible,
+                pixels is null ? SurfaceShape.Cross : SurfaceShape.Circle);
+            if (geometryChanged || targetChanged)
+            {
+                target.Invalidate();
+                if (geometryChanged)
+                {
+                    target.Update();
+                }
+            }
         }
         else
         {
@@ -64,11 +82,39 @@ internal sealed class PreviewWindow : IDisposable
         int gap = label.Scale(12) + radius;
         Size labelSize = new(label.Scale(108), label.Scale(32));
         Rectangle labelBounds = PlaceLabel(pointer, gap, labelSize, screen);
-        label.Place(labelBounds, new Rectangle(Point.Empty, labelSize), SurfaceShape.Label);
+        var labelShape = new Rectangle(Point.Empty, labelSize);
+        label.Place(labelBounds, labelShape, labelShape, SurfaceShape.Label);
         if (labelChanged)
         {
             label.Invalidate();
         }
+    }
+
+    private static bool SamePixels(Color?[,]? previous, Color?[,]? current)
+    {
+        if (previous is null || current is null)
+        {
+            return previous == current;
+        }
+
+        int size = current.GetLength(0);
+        if (previous.GetLength(0) != size)
+        {
+            return false;
+        }
+
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                if (previous[x, y] != current[x, y])
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     internal static Rectangle PlaceLabel(Point pointer, int gap, Size size, Rectangle screen)
@@ -112,8 +158,9 @@ internal sealed class PreviewWindow : IDisposable
     private void DrawTarget(object? sender, PaintEventArgs e)
     {
         Graphics graphics = e.Graphics;
-        int size = target.ClientSize.Width;
+        int size = targetShape.Width;
         int middle = size / 2;
+        graphics.TranslateTransform(targetShape.X, targetShape.Y);
         if (pixels is not { } grid)
         {
             using var outline = new Pen(SystemInformation.HighContrast ? SystemColors.Window : Color.FromArgb(24, 24, 27),
@@ -125,9 +172,9 @@ internal sealed class PreviewWindow : IDisposable
             return;
         }
 
-        graphics.Clear(SurfaceColor);
+        using var brush = new SolidBrush(SurfaceColor);
+        graphics.FillRectangle(brush, 0, 0, size, size);
         int count = grid.GetLength(0);
-        using var brush = new SolidBrush(Color.Black);
         for (int y = 0; y < count; y++)
         {
             for (int x = 0; x < count; x++)
@@ -195,7 +242,7 @@ internal sealed class PreviewWindow : IDisposable
     {
         private readonly bool hideCursor;
         private bool captureExcluded;
-        private (SurfaceShape Shape, Size Size, Rectangle Clip, int Dpi)? shapeKey;
+        private (SurfaceShape Shape, Rectangle Local, Rectangle Clip, int Dpi)? shapeKey;
 
         internal OverlaySurface(bool hideCursor)
         {
@@ -264,18 +311,22 @@ internal sealed class PreviewWindow : IDisposable
             return true;
         }
 
-        internal void Place(Rectangle bounds, Rectangle clip, SurfaceShape shape)
+        internal bool Place(Rectangle bounds, Rectangle local, Rectangle clip, SurfaceShape shape)
         {
             if (Bounds != bounds)
             {
-                Bounds = bounds;
+                if (!hideCursor || Size == bounds.Size ||
+                    !NativeMethods.SetWindowPos(Handle, 0, bounds.X, bounds.Y, bounds.Width, bounds.Height,
+                        NativeMethods.WindowResizeWithoutRedraw))
+                {
+                    Bounds = bounds;
+                }
             }
 
-            Size size = bounds.Size;
-            var key = (shape, size, clip, DeviceDpi);
-            if (shapeKey != key)
+            var key = (shape, local, clip, DeviceDpi);
+            bool shapeChanged = shapeKey != key;
+            if (shapeChanged)
             {
-                var local = new Rectangle(Point.Empty, size);
                 using var path = shape == SurfaceShape.Label ? RoundedPath(local, Scale(7)) : new GraphicsPath();
                 if (shape == SurfaceShape.Circle)
                 {
@@ -285,22 +336,46 @@ internal sealed class PreviewWindow : IDisposable
                 {
                     int half = Scale(2);
                     int thickness = half * 2 + 1;
-                    path.AddRectangle(new Rectangle(0, size.Height / 2 - half, size.Width, thickness));
-                    path.AddRectangle(new Rectangle(size.Width / 2 - half, 0, thickness, size.Height));
+                    path.AddRectangle(new Rectangle(local.Left, local.Top + local.Height / 2 - half, local.Width, thickness));
+                    path.AddRectangle(new Rectangle(local.Left + local.Width / 2 - half, local.Top, thickness, local.Height));
                     path.FillMode = FillMode.Winding;
                 }
 
-                var region = new Region(path);
+                using var region = new Region(path);
                 region.Intersect(clip);
-                Region = region;
+                ApplyRegion(region);
                 shapeKey = key;
-                Invalidate();
+                if (!hideCursor)
+                {
+                    Invalidate();
+                }
             }
 
-            if (!Visible)
+            bool opening = !Visible;
+            if (opening)
             {
                 Show();
             }
+
+            return shapeChanged || opening;
+        }
+
+        private void ApplyRegion(Region region)
+        {
+            if (hideCursor)
+            {
+                using Graphics graphics = CreateGraphics();
+                nint nativeRegion = region.GetHrgn(graphics);
+                if (NativeMethods.SetWindowRgn(Handle, nativeRegion, redraw: false) != 0)
+                {
+                    // The window owns the region after a successful call.
+                    return;
+                }
+
+                NativeMethods.DeleteObject(nativeRegion);
+            }
+
+            Region = region.Clone();
         }
     }
 }
