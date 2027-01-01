@@ -6,11 +6,15 @@ A system tray color picker for Windows 11 x64. It samples screen colors, copies 
 
 1. Run `ColorPicker.exe`. The application stays in the system tray.
 2. Press `Ctrl+Shift+C` or left-click the tray icon and choose **Pick color** to start picking.
-3. Move the crosshair over a color to preview its HEX value. Scroll up to open the live, centered magnifier and zoom in. Scroll down to zoom out, then scroll down once more at the lowest level to return to the crosshair.
-4. Left-click to copy the color as `#RRGGBB`, or press `Esc` to cancel.
+3. Move the crosshair over a color to preview its value. Scroll up to open the live, centered magnifier. Scroll to resize the circle, or hold `Shift` while scrolling to resize the highlighted pixel. Scroll down once more at the smallest circle size to close the magnifier. Hold `Shift` while moving the mouse for finer pointer control.
+4. Left-click to copy the color in your selected format, or press `Esc` to cancel. The default format is HEX.
 5. Choose **Exit** from the tray menu to close the application.
 
-If the keyboard shortcut is unavailable, use the tray menu to start picking.
+If the keyboard shortcut is unavailable, use the tray menu to start picking or choose another shortcut in **Settings**.
+
+### Settings
+
+Choose **Settings** from the tray menu. Set the quick copy format, change the global picking shortcut, or choose whether to remember the magnifier settings after a successful pick. You can also enable copy notifications or start Color Picker in the system tray when you sign in to Windows. The magnifier remembers its last levels until you exit the app.
 
 ### Color History
 
